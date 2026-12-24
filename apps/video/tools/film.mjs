@@ -3,7 +3,7 @@
 import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { extname, join, normalize } from 'node:path'
+import { extname, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
 import { openPage } from './chrome.mjs'
 
@@ -25,12 +25,13 @@ const TAG = '<script src="/__cool/comments.js" data-comments="off" data-document
 
 async function serve(folder) {
   const script = await commentScript().catch(() => null)
+  const root = resolve(folder) + sep
   const server = createServer(async (request, response) => {
-    const path = decodeURIComponent(new URL(request.url, 'http://local').pathname)
-    if (path === '/__cool/comments.js') return response.writeHead(200, { 'content-type': 'text/javascript' }).end(script)
-    const file = normalize(join(folder, path === '/' ? 'index.html' : path))
-    if (!file.startsWith(normalize(folder))) return response.writeHead(404).end()
     try {
+      const path = decodeURIComponent(new URL(request.url, 'http://local').pathname)
+      if (path === '/__cool/comments.js') return response.writeHead(200, { 'content-type': 'text/javascript' }).end(script)
+      const file = resolve(root, path === '/' ? 'index.html' : `.${path}`)
+      if (!file.startsWith(root)) throw new Error('outside the video')
       let body = await readFile(file)
       if (path === '/' && script) body = Buffer.from(body.toString('utf8').replace(/<head>/i, (head) => head + TAG))
       response.writeHead(200, { 'content-type': TYPES[extname(file).toLowerCase()] || 'application/octet-stream' }).end(body)
@@ -38,7 +39,7 @@ async function serve(folder) {
       response.writeHead(404).end()
     }
   })
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  await new Promise((ready) => server.listen(0, '127.0.0.1', ready))
   return { url: `http://127.0.0.1:${server.address().port}/`, drawings: script !== null, close: () => server.close() }
 }
 
