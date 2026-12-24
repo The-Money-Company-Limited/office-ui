@@ -1,25 +1,17 @@
 # Video
 
-A page that plays like a video. You write an ordinary page and a list of what to draw on it; the player plays it with
-a clock people can pause and scrub, and people comment on a moment the way they comment on any page. Nothing is
-recorded and there is no build step: edit the files and publish.
+A page that plays. You write what is said, one sentence at a time, and what the picture shows while it is said. The
+player works out every time, writes the sentence under the picture, moves the camera and draws with the pen. Nothing is
+recorded and nothing is built: change a line, publish, and the video is changed.
 
-A video is silent. The story is told by the page itself (text and pictures that appear in turn) and by a few handwritten
-words beside what you point at: put the sentences on the page, and keep handwritten words to a short label.
-
-## The files
-
-| File | What it is | Change it? |
-| --- | --- | --- |
-| `index.html` | The stage: your content, inside `<div class="camera">`, drawn at 1280 by 720 | Yes: this is your video |
-| `video.json` | What to draw, and where the camera goes, in order | Yes |
-| `player.js` | The clock, the camera and the controls | Only to change how the player works |
-| `player.css` | How the player looks | Only to change how the player looks |
-| `editor.js`, `editor.css` | The timeline: the Edit button, for people who may edit the site | Only to change how editing works |
-| `film.js` | The frames on the timeline, made from the page itself | No |
-| `save.js` | Publishes what they change | No |
-| `artifact.json` | Declares the site a video | No |
-| `export.mjs` | Films the video into an MP4, on a computer with a VM | No |
+| File | What it is |
+| --- | --- |
+| `video.json` | What is said, and what is shown with it. **Yours** |
+| `index.html` | The scenes: ordinary HTML. **Yours** |
+| `tools/check.mjs` | Shows you every step, and says what is wrong |
+| `tools/export.mjs` | Films the video into an MP4 |
+| `player/` | The player, the editor and the default look. Leave it as it is |
+| `artifact.json` | Says the site is a video. Leave it as it is |
 
 ## video.json
 
@@ -27,83 +19,83 @@ words beside what you point at: put the sentences on the page, and keep handwrit
 {
   "by": "Claude",
   "steps": [
-    { "marks": [{ "el": "#total", "shape": "ring", "color": "red" }] },
-    { "marks": [{ "el": "#total", "write": "up 12% since June", "color": "red" }] },
-    { "camera": { "el": "#chart", "zoom": 1.6 } },
-    { "clear": true, "camera": { "zoom": 1 } }
+    { "say": "Checkout took 840 milliseconds. Now it takes 240.", "show": "#result" },
+    { "say": "It checked the same session three times.", "show": "#before", "marks": [{ "el": "#pay-check", "shape": "underline", "color": "red" }] },
+    { "say": "A session is kept for 60 seconds. Is that short enough?", "show": "#change", "look": "#minute" }
   ]
 }
 ```
 
-- `by` is the name on the pen.
-- Each step is done in turn. A step without `at` starts when the one before it is done, so most videos need no times.
-- `marks` are drawn by the pen, in the same grammar as `cool comments leave --marks`. Each mark is on one element `el`
-  (a selector that matches exactly one element) and is one of `"shape": "ring" | "box" | "underline" | "strike" | "cross"`,
-  `"write": "<a few words>"` or `"path"`. `"color"` is `amber` (the default), `blue`, `red`, `green`, `purple` or `ink`.
-- `camera` zooms in on an element (`"el"`, `"zoom"`), or back out with `{ "zoom": 1 }`. Drawings in the same step wait
-  for the camera to land.
-- `clear` wipes every drawing made so far, so later drawings are not drawn over old ones.
-- `at` (seconds) starts a step at that moment instead. `wait` (seconds) holds before the next step.
-- `duration` (seconds, at the top level) sets the length; without it the video ends shortly after its last step.
+A step is one sentence and what is seen with it. All of its fields can be left out:
 
-How long it runs: a camera move takes 1.2 s; a drawing about 1.9 s for the pen to come and go, plus about 0.9 s a shape
-and 0.4 s plus 0.16 s a letter for written words; steps are 0.7 s apart, and the video ends 1.5 s after its last step.
-A zoom of 2 shows a quarter of the stage around its element, stopping at the stage's edges.
+| Field | What it does |
+| --- | --- |
+| `say` | The sentence under the picture, at most 140 letters |
+| `show` | A selector, or a list of them. A `<section>` takes the place of the one before it; anything inside a section appears in it, and stays |
+| `look` | A selector: the camera goes close to it, for this step |
+| `marks` | What the pen draws, for this step: each on one element `el`, with a `shape` (`underline`, `ring`, `box`, `strike`, `cross`) or a few words to `write`, and a `color` (`red`, `green`, `blue`, `amber`, `purple`, `ink`). `cool comments leave` takes the same marks |
+| `seconds` | How long the step lasts. Leave it out: a step lasts as long as it takes to read and to see |
 
-## Editing on the page
+`by` is the name on the pen.
 
-Someone who may edit the site has an Edit button in the controls. It opens the timeline: the video's frames, and under
-them each zoom, as long as the camera stays close, and each drawing, with a line for as long as it stays on the page. They
-drag one to move it, drag a zoom's end to hold it longer or shorter, delete it, or undo, and each change is saved to
-`video.json` as a new release. The timeline gives every step its own `at`, so only what they drag moves.
+- The first step is the cover: it is what people see before they press play, and in a preview of the link.
+- A sentence that ends in a question mark gets an Answer button. The answer reaches you as a comment on that step.
+- Steps can be moved, changed or taken out: nothing else has to change with them.
 
-So the site's `video.json` may be newer than yours. Before you change the video, fetch it again
-(`cool files read <site> video.json > video.json`), or publishing your copy undoes what they did.
+## index.html
 
-What moves on the page itself is in `index.html`, not on the timeline: those times are changed there.
+Each `<section>` in `<main>` is a scene, 1280 by 720. Plain HTML already looks right on it: `h1`, `h2`, `p`, lists,
+`table`, `img`, and `pre`, where `<ins>` and `<del>` are the lines of a change. `player/look.css` has four more:
 
-## Motion in the page
+| Block | How to write it |
+| --- | --- |
+| A number that says it | `<p class="big"><span>840</span> <b>240 ms</b></p>` |
+| Bars, or a trace | `<ol class="bars" style="--of: 840"><li style="--from: 200; --is: 60">Read the cart <b>60 ms</b></li></ol>` |
+| A terminal | `<pre class="terminal">$ npm test` |
+| An app in its window | `<figure class="window"><figcaption>shop.example/cart</figcaption><img src="cart.png" alt=""></figure>` |
 
-Anything that moves on the page, such as text appearing or a chart growing, must be a CSS animation or a Web
-Animation. Its delay is its moment in the video: `animation: reveal 0.6s ease 9.8s both` appears at 9.8 seconds. The
-player holds every animation and sets its time, so scrubbing and replaying always show the same picture.
+Give what you point at an `id`. Your own styles go in a `<style>` after the stylesheets; the colours are variables on
+`main` (`--accent`, `--good`, `--bad`, `--paper`, `--text`).
 
-For the same reason, don't use timers, `requestAnimationFrame`, the clock or unseeded randomness to move things, and
-don't put `will-change: transform` on the camera. Video and canvas content does not follow the clock.
+For motion, write an ordinary CSS animation, with no delay to place it in the video: it starts when what it is on
+appears. Anything moved by a script, a timer or the clock does not follow the player, and neither does a `<video>` or a
+`<canvas>`: use pictures.
 
-## How people watch it
+## Check it
 
-- Space or K plays and pauses; arrows or J and L skip 5 seconds (with Shift, one frame); F is full screen.
-- While it plays, the controls fade when the pointer rests.
-- A link can start at a moment: `https://<site>.cool.computer/#t=22.5`.
-- Comments: press C or the Comment button. The video pauses, and the comment is left at that moment. Its pin shows near
-  that moment, and opening it takes the video back there. Your agent reads the moment as `anchor.moment_ms` and
-  `cool comments` prints it as `at 0:22 in the video`. Dragging along the timeline while commenting leaves the comment on
-  that part of the video: `anchor.until_ms` is where it ends, and it prints as `from 0:22 to 0:31 in the video`. A comment that asks for a change in the video is answered in
-  the video: change `video.json` (or the page) at that moment, publish again, then resolve the comment. Drawing on the
-  page with `cool comments leave` leaves the video as it was.
+```
+node tools/check.mjs
+```
 
-The drawings are drawn by the Cool Computers comment script. `artifact.json` declares the site a video, so they show
-even when the site's comments are switched off. Keep it, and keep `video.json` at the site's root.
+It prints each step with its time, then what is wrong and what to do about it, and makes one picture of every step.
+Look at the picture before you publish. It needs Node and a Chrome on this computer, and installs nothing.
 
-## An MP4 to email or post
+## When it is published
 
-`export.mjs` films the video frame by frame into a 1920 by 1080 MP4. It needs Chromium and FFmpeg, so run it on a
-Cool Computers VM (Pro plan), never on the user's machine. Make one computer for it once and keep it for every export:
+People play it, step through it with the arrows, and comment. A comment on the timeline is about a step or a range:
+`anchor.said` is what the video says there, so look for that sentence in `video.json`. Change it, publish, resolve the
+comment. The page they have open loads the new version when it rests, and the steps you changed light up.
+
+Whoever may edit the site also has an Edit button: they rewrite a sentence, move a step, make it longer or delete it, and
+each change is published. So fetch `video.json` again before you change it (`cool files read <site> video.json`), or your
+copy undoes theirs.
+
+A link can start at a moment: `https://<site>.cool.computer/#t=22`.
+
+## An MP4
+
+`tools/export.mjs` films the video at 1920 by 1080. It needs Chrome and FFmpeg and takes a few minutes, so run it on a
+Cool Computers VM (Pro plan), not on the user's computer. Make one for this once, and keep it:
 
 ```
 cool create video-render --visibility private
-cool exec video-render 'sudo apt-get update && sudo apt-get install -y ffmpeg libnss3 libatk-bridge2.0-0t64 libcups2t64 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 && mkdir -p render && cd render && npm init -y && npm i puppeteer'
+cool exec video-render 'sudo apt-get update && sudo apt-get install -y ffmpeg libnss3 libatk-bridge2.0-0t64 libcups2t64 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 && npx -y @puppeteer/browsers install chrome-headless-shell@stable --path ~/.cache/puppeteer'
 ```
 
-Then for each video, from the folder that holds its files:
+Then for each video:
 
 ```
 cool files upload video-render ./<name> /home/runtime/render
-cool exec video-render 'cd render && node <name>/export.mjs <name> <name>.mp4'
-cool files download video-render /home/runtime/render/<name>.mp4 ./<name>.mp4
+cool exec video-render 'node render/<name>/tools/export.mjs <name>.mp4'
+cool files download video-render /home/runtime/<name>.mp4 ./<name>.mp4
 ```
-
-It takes about three seconds a second of video. A warning that the page looked different twice means something on it
-moves on its own clock (see Motion in the page): the film may flicker there.
-

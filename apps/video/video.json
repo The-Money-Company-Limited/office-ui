@@ -1,18 +1,12 @@
 {
   "by": "Claude",
   "steps": [
-    { "at": 3, "camera": { "el": "#triangle", "zoom": 1.6 } },
-    { "marks": [
-      { "el": "#corner", "shape": "ring", "color": "blue" },
-      { "el": "#triangle", "write": "a square corner", "color": "blue" }
-    ] },
-    { "clear": true, "camera": { "zoom": 1 } },
-    { "at": 20.4, "camera": { "el": "#sum", "zoom": 1.5 } },
-    { "marks": [
-      { "el": "#sum", "shape": "underline", "color": "green" },
-      { "el": "#sum", "write": "they fit exactly", "color": "green" }
-    ] },
-    { "camera": { "zoom": 1 } },
-    { "at": 29, "marks": [{ "el": "#law", "shape": "box", "color": "red" }] }
+    { "say": "Checkout took 840 milliseconds. Now it takes 240.", "show": "#result", "marks": [{ "el": "#old", "shape": "strike", "color": "red" }] },
+    { "say": "Here is one slow request, from the first call to the last.", "show": "#before" },
+    { "say": "It checks the same session three times, and waits for the answer each time.", "marks": [{ "el": "#cart-check", "shape": "underline", "color": "red" }, { "el": "#price-check", "shape": "underline", "color": "red" }, { "el": "#pay-check", "shape": "underline", "color": "red" }] },
+    { "say": "Now the first check keeps its answer, and the other two use it.", "show": "#change", "marks": [{ "el": "#kept", "shape": "underline", "color": "green" }] },
+    { "say": "The same request, with one check instead of three.", "show": "#after", "marks": [{ "el": "#one-check", "write": "once", "color": "green" }] },
+    { "say": "All 214 tests pass.", "show": "#tests" },
+    { "say": "One thing for you to decide: a session is kept for 60 seconds. Is that short enough?", "look": "#minute", "marks": [{ "el": "#minute", "shape": "ring", "color": "amber" }] }
   ]
 }

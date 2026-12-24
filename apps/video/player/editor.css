@@ -1,0 +1,193 @@
+/* Editing: the timeline's parts grow into pictures of their steps, and the sentence can be written in. Everything else
+   stays where it is. */
+
+#timeline,
+.bar,
+.head,
+.dots {
+  transition: height 320ms var(--ease), inset 320ms var(--ease), border-radius 320ms var(--ease), top 320ms var(--ease), opacity 150ms ease-out;
+}
+.is-editing #timeline {
+  height: 72px;
+  cursor: default;
+}
+.is-editing #timeline .bar {
+  inset-block: 8px;
+  border-radius: 9px;
+  background: #fff;
+}
+.strip {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 240ms var(--ease);
+}
+.is-editing .strip {
+  opacity: 1;
+}
+.is-editing .bar > i {
+  display: none;
+}
+.is-editing .bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px oklch(0.25 0.02 264 / 0.12);
+  background: oklch(0.2 0.01 264 / 0);
+  transition: background-color 120ms ease-out;
+}
+.is-editing .part:hover .bar::after {
+  background: oklch(0.2 0.01 264 / 0.06);
+}
+.is-editing .part::after {
+  content: '';
+  position: absolute;
+  inset: 5px -1.5px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 2px var(--blue);
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+  pointer-events: none;
+}
+.is-editing .part.is-on::after {
+  opacity: 1;
+}
+/* The end of a step can be dragged. */
+.is-editing .bar::before {
+  content: '';
+  position: absolute;
+  top: 18px;
+  right: 4px;
+  z-index: 1;
+  width: 3px;
+  height: 20px;
+  border-radius: 2px;
+  background: oklch(0.25 0.02 264 / 0.5);
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+.is-editing .part:hover .bar::before {
+  opacity: 1;
+}
+.is-carrying .part {
+  transition: translate 200ms var(--ease);
+}
+.is-carrying .part.is-carried {
+  z-index: 1;
+  transition: none;
+}
+.is-carrying .is-carried .bar {
+  box-shadow: 0 10px 26px -8px oklch(0 0 0 / 0.5);
+}
+.is-carrying,
+.is-carrying * {
+  cursor: grabbing;
+}
+.track.is-settling {
+  transition: width 240ms var(--ease);
+}
+.is-editing .head,
+.is-editing #timeline:hover .head {
+  top: 4px;
+  z-index: 2;
+  width: 2px;
+  height: 64px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--blue);
+  box-shadow: none;
+  opacity: 0;
+  scale: 1;
+}
+.is-editing.is-playing .head,
+.is-editing.is-playing #timeline:hover .head {
+  opacity: 1;
+}
+.is-editing .dots {
+  inset: -9px 0 auto;
+  height: 24px;
+}
+
+.is-editing #say {
+  cursor: text;
+  outline: none;
+  transition: background-color 120ms ease-out;
+}
+.is-editing #say:hover {
+  background: var(--hair);
+}
+.is-editing #say:focus {
+  background: var(--raised);
+  box-shadow: 0 0 0 2px var(--blue);
+}
+.is-editing #say:empty::before {
+  content: 'Say what this shows';
+  color: var(--quiet);
+}
+
+.controls .edit,
+.note button {
+  width: auto;
+  height: 32px;
+  margin: 0 8px 0 6px;
+  padding: 0 14px;
+  border-radius: 9px;
+  background: var(--raised);
+  box-shadow: var(--raised-shadow);
+}
+.controls .edit:hover,
+.note button:hover {
+  background: color-mix(in oklab, var(--ink) 5%, var(--raised));
+}
+.is-editing .controls .edit {
+  background: var(--ink);
+  color: var(--desk);
+  box-shadow: none;
+}
+.note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 12px;
+  color: var(--quiet);
+}
+.controls .tool,
+.note {
+  display: none;
+}
+.is-editing .controls .tool {
+  display: grid;
+}
+.is-editing .note {
+  display: flex;
+}
+.is-editing .controls .tool:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.is-editing .right > :not(.tool, .edit) {
+  display: none;
+}
+.is-editing .start {
+  opacity: 0;
+  pointer-events: none;
+}
+.is-editing.is-resting .controls {
+  opacity: 1;
+}
+.is-editing.is-resting {
+  cursor: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #timeline,
+  .bar,
+  .head,
+  .dots,
+  .strip,
+  .track.is-settling,
+  .is-carrying .part {
+    transition: none;
+  }
+}
