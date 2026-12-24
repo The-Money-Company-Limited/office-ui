@@ -1,13 +1,201 @@
-/* The timeline: the controls open upwards into two rows that share the rail's seconds. Its columns are the bar's own
-   (a subgrid), so a block sits exactly over its moment on the rail. */
+/* The timeline. The rail's line grows into the film, the lanes unfold under it, and its thumb becomes the line that
+   marks the moment through all of them. The line of buttons below stays where it is. */
 
-.controls.can-edit {
-  grid-template-columns: auto auto 1fr auto auto;
-  transition: opacity 300ms var(--ease), width 250ms var(--ease);
+.controls [data-rail],
+.controls [data-film],
+.controls [data-thumb],
+.lanes {
+  transition: height 320ms var(--ease), inset 320ms var(--ease), border-radius 320ms var(--ease), width 320ms var(--ease), margin 320ms var(--ease);
 }
-body.is-editing .controls {
-  width: min(1120px, calc(100vw - 32px));
+.is-editing .controls [data-rail] {
+  height: 76px;
 }
+.is-editing .controls [data-film] {
+  inset: 16px 0 4px;
+  border-radius: 10px;
+}
+.frames {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 56px;
+  opacity: 0;
+  transition: opacity 200ms var(--ease);
+}
+.is-editing .frames {
+  opacity: 1;
+}
+.controls [data-fill] {
+  transition: opacity 200ms var(--ease);
+}
+.is-editing .controls [data-fill] {
+  opacity: 0;
+}
+.is-editing .controls [data-thumb] {
+  top: 6px;
+  z-index: 1;
+  width: 2px;
+  height: 142px;
+  margin-left: -1px;
+  border-radius: 1px;
+  box-shadow: 0 0 0 1.5px var(--desk);
+}
+.is-editing .controls [data-dots] button {
+  top: -5px;
+}
+.is-editing .controls [data-dots] i {
+  top: 5px;
+}
+
+.lanes {
+  position: relative;
+  height: 0;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+  opacity: 0;
+  touch-action: none;
+}
+.is-editing .lanes {
+  height: 74px;
+  opacity: 1;
+  transition-property: height, opacity;
+}
+.lane {
+  position: relative;
+  height: 30px;
+  margin-top: 6px;
+}
+
+.block {
+  position: absolute;
+  inset-block: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  cursor: grab;
+}
+.block span {
+  position: relative;
+  overflow: hidden;
+  padding: 0 9px;
+  line-height: 30px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lanes.is-dragging,
+.lanes.is-dragging .block {
+  cursor: grabbing;
+}
+
+.zoom svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.zoom path {
+  fill: color-mix(in oklab, var(--ink) 9%, transparent);
+  stroke: color-mix(in oklab, var(--ink) 38%, transparent);
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  transition: fill 120ms ease-out, stroke 120ms ease-out;
+}
+.zoom:hover path {
+  fill: color-mix(in oklab, var(--ink) 14%, transparent);
+}
+.zoom.is-chosen path {
+  fill: color-mix(in oklab, var(--ink) 18%, transparent);
+  stroke: var(--ink);
+}
+.zoom span {
+  padding-left: 2px;
+}
+
+[data-ink] { --pen: #e39a26; }
+[data-ink='blue'] { --pen: #2f6fec; }
+[data-ink='red'] { --pen: #e0443a; }
+[data-ink='green'] { --pen: #2a9d57; }
+[data-ink='purple'] { --pen: #8a5cf0; }
+[data-ink='ink'] { --pen: var(--ink); }
+.drawing {
+  background: color-mix(in oklab, var(--pen) 20%, var(--desk));
+  color: color-mix(in oklab, var(--pen) 55%, var(--ink));
+  transition: background-color 120ms ease-out;
+}
+.drawing:hover {
+  background: color-mix(in oklab, var(--pen) 30%, var(--desk));
+}
+.drawing.is-chosen {
+  background: color-mix(in oklab, var(--pen) 34%, var(--desk));
+  box-shadow: inset 0 0 0 1.5px var(--pen);
+}
+/* As long as a drawing stays on the page. */
+.stay {
+  position: absolute;
+  top: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: color-mix(in oklab, var(--pen) 45%, transparent);
+}
+.stay.is-wiped::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: -4px;
+  width: 2px;
+  height: 10px;
+  border-radius: 1px;
+  background: inherit;
+}
+
+.controls .edit,
+.note button {
+  width: auto;
+  height: 32px;
+  margin: 0 6px;
+  padding: 0 14px;
+  border-radius: 9px;
+  background: var(--raised);
+  box-shadow: var(--raised-shadow);
+}
+.controls .edit:hover,
+.note button:hover {
+  background: color-mix(in oklab, var(--ink) 5%, var(--raised));
+}
+.is-editing .controls .edit {
+  background: var(--ink);
+  color: var(--desk);
+  box-shadow: none;
+}
+.controls [data-time]:has(+ .note) {
+  margin-right: 0;
+}
+.note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  padding-left: 12px;
+  color: var(--quiet);
+}
+.controls .tool,
+.note {
+  visibility: hidden;
+  opacity: 0;
+}
+.is-editing .controls .tool:not([aria-label='Delete']),
+.is-editing .controls .tool.is-shown,
+.is-editing .note {
+  visibility: visible;
+  opacity: 1;
+}
+.is-editing .controls .tool:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.is-editing [data-screen] {
+  display: none;
+}
+
 body.is-editing .start {
   opacity: 0;
   pointer-events: none;
@@ -19,135 +207,14 @@ body.is-editing.is-resting {
   cursor: auto;
 }
 
-.controls .edit,
-.timeline button {
-  width: auto;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 8px;
-  font: inherit;
-}
-.timeline button:disabled {
-  color: var(--muted-on-glass);
-  opacity: 0.5;
-  pointer-events: none;
-}
-
-.timeline {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: subgrid;
-  grid-template-rows: 44px 28px 28px;
-  row-gap: 6px;
-  align-items: center;
-  height: 0;
-  overflow: hidden;
-  opacity: 0;
-  transition: height 250ms var(--ease), opacity 200ms var(--ease);
-}
-.controls:has(.timeline) {
-  grid-template-rows: auto 48px;
-}
-body.is-editing .timeline {
-  height: 112px;
-  opacity: 1;
-}
-
-.timeline .note {
-  grid-column: 1 / 4;
-  grid-row: 1;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
-  padding-left: 10px;
-  color: var(--muted-on-glass);
-}
-.timeline .tools {
-  grid-column: 3 / -1;
-  grid-row: 1;
-  justify-self: end;
-  display: flex;
-  gap: 2px;
-}
-.timeline .name {
-  grid-column: 1 / 3;
-  padding-left: 10px;
-  color: var(--muted-on-glass);
-}
-.timeline .row {
-  grid-column: 3;
-  position: relative;
-  height: 28px;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.06);
-  touch-action: none;
-}
-
-.timeline .block {
-  --ink: #d4d4d8;
-  position: absolute;
-  inset-block: 2px;
-  box-sizing: border-box;
-  min-width: 10px;
-  padding: 0 6px;
-  overflow: hidden;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--ink) 32%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 55%, transparent);
-  font-size: 12px;
-  line-height: 24px;
-  white-space: nowrap;
-  cursor: grab;
-}
-.timeline [data-part='camera'] {
-  padding: 0 2px;
-  text-align: center;
-}
-.timeline .block:active {
-  cursor: grabbing;
-}
-.timeline .block:hover {
-  background: color-mix(in srgb, var(--ink) 44%, transparent);
-}
-.timeline .block.is-chosen {
-  background: color-mix(in srgb, var(--ink) 58%, transparent);
-  box-shadow: inset 0 0 0 1.5px var(--on-glass);
-}
-.timeline .block:focus-visible {
-  outline: 2px solid #60a5fa;
-  outline-offset: 1px;
-}
-.timeline [data-color='amber'] { --ink: #f2a93b; }
-.timeline [data-color='blue'] { --ink: #5b93ff; }
-.timeline [data-color='red'] { --ink: #f2645a; }
-.timeline [data-color='green'] { --ink: #4cc27a; }
-.timeline [data-color='purple'] { --ink: #a98bff; }
-
-.timeline :is(.name, .row) {
-  grid-row: calc(2 + var(--row));
-}
-
-/* The moment shown, over both rows, in line with the rail's thumb. */
-.timeline .playhead {
-  grid-column: 3;
-  grid-row: 2 / 4;
-  align-self: stretch;
-  position: relative;
-  pointer-events: none;
-}
-.timeline .playhead i {
-  position: absolute;
-  inset-block: 0;
-  width: 2px;
-  margin-left: -1px;
-  border-radius: 1px;
-  background: var(--on-glass);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .controls.can-edit,
-  .timeline {
+  .controls [data-rail],
+  .controls [data-film],
+  .controls [data-thumb],
+  .controls [data-fill],
+  .frames,
+  .lanes,
+  .is-editing .lanes {
     transition: none;
   }
 }

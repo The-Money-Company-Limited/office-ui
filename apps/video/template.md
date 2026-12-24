@@ -16,6 +16,7 @@ words beside what you point at: put the sentences on the page, and keep handwrit
 | `player.js` | The clock, the camera and the controls | Only to change how the player works |
 | `player.css` | How the player looks | Only to change how the player looks |
 | `editor.js`, `editor.css` | The timeline: the Edit button, for people who may edit the site | Only to change how editing works |
+| `film.js` | The frames on the timeline, made from the page itself | No |
 | `save.js` | Publishes what they change | No |
 | `artifact.json` | Declares the site a video | No |
 | `export.mjs` | Films the video into an MP4, on a computer with a VM | No |
@@ -51,9 +52,10 @@ A zoom of 2 shows a quarter of the stage around its element, stopping at the sta
 
 ## Editing on the page
 
-Someone who may edit the site has an Edit button in the controls. It opens the timeline: a block for each camera move and
-drawing, over the seconds of the video. They drag a block to move its step, delete it, or undo, and each change is saved
-to `video.json` as a new release. A step they move gets an `at`; the steps after it without one follow it.
+Someone who may edit the site has an Edit button in the controls. It opens the timeline: the video's frames, and under
+them each zoom, as long as the camera stays close, and each drawing, with a line for as long as it stays on the page. They
+drag one to move it, drag a zoom's end to hold it longer or shorter, delete it, or undo, and each change is saved to
+`video.json` as a new release. The timeline gives every step its own `at`, so only what they drag moves.
 
 So the site's `video.json` may be newer than yours. Before you change the video, fetch it again
 (`cool files read <site> video.json > video.json`), or publishing your copy undoes what they did.
@@ -76,7 +78,8 @@ don't put `will-change: transform` on the camera. Video and canvas content does 
 - A link can start at a moment: `https://<site>.cool.computer/#t=22.5`.
 - Comments: press C or the Comment button. The video pauses, and the comment is left at that moment. Its pin shows near
   that moment, and opening it takes the video back there. Your agent reads the moment as `anchor.moment_ms` and
-  `cool comments` prints it as `at 0:22 in the video`. A comment that asks for a change in the video is answered in
+  `cool comments` prints it as `at 0:22 in the video`. Dragging along the timeline while commenting leaves the comment on
+  that part of the video: `anchor.until_ms` is where it ends, and it prints as `from 0:22 to 0:31 in the video`. A comment that asks for a change in the video is answered in
   the video: change `video.json` (or the page) at that moment, publish again, then resolve the comment. Drawing on the
   page with `cool comments leave` leaves the video as it was.
 

@@ -1,14 +1,19 @@
-/* The player: the stage fills the window like a film, on a dark surround, with one bar of controls floating at the
-   bottom. The bar sits above the Cool Computers Comment bar, which keeps the bottom edge. */
+/* The player: the video lies on a quiet desk as a sheet, and the controls have a place of their own under it: the rail,
+   then one line with play on its left and full screen on its right. The Cool Computers Comment bar stands in the middle
+   of that line. The controls have no colour, so the only colour on the page is the video's. */
 
 :root {
-  --surround: #0d0d0f;
-  --glass: rgba(28, 28, 32, 0.72);
-  --glass-line: rgba(255, 255, 255, 0.1);
-  --on-glass: #f4f4f5;
-  --muted-on-glass: rgba(244, 244, 245, 0.62);
-  --rail: rgba(255, 255, 255, 0.22);
+  color-scheme: light dark;
+  --desk: light-dark(oklch(0.955 0.003 264), oklch(0.19 0.006 264));
+  --ink: light-dark(oklch(0.21 0.006 286), oklch(0.96 0.004 286));
+  --quiet: light-dark(oklch(0.53 0.014 286), oklch(0.71 0.012 286));
+  --hair: color-mix(in oklab, var(--ink) 14%, transparent);
+  --raised: light-dark(#fff, oklch(0.29 0.008 264));
+  --raised-shadow: 0 0 0 0.5px light-dark(oklch(0.25 0.02 264 / 0.2), oklch(0 0 0 / 0.5)), 0 1px 2px light-dark(oklch(0.25 0.03 264 / 0.14), oklch(0 0 0 / 0.35)),
+    inset 0 1px 0 light-dark(transparent, oklch(1 0 0 / 0.1));
+  --comment: #f2a93b;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --line: 72px; /* the line's height: its middle is the Comment bar's */
 }
 
 html,
@@ -16,10 +21,11 @@ body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: var(--surround);
+  background: var(--desk);
 }
 
-/* The stage is drawn at 1280 by 720 and scaled to fit (player.js). */
+/* The stage is drawn at 1280 by 720 and scaled to fit (player.js). What is on it is a page of its own: light, unless it
+   says otherwise. */
 .stage {
   position: fixed;
   top: 50%;
@@ -27,7 +33,15 @@ body {
   width: 1280px;
   height: 720px;
   overflow: hidden;
+  color-scheme: light;
+  color: CanvasText;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px light-dark(oklch(0.25 0.02 264 / 0.08), oklch(1 0 0 / 0.08)), 0 24px 60px -24px light-dark(oklch(0.25 0.03 264 / 0.28), oklch(0 0 0 / 0.7));
   transform-origin: 50% 50%;
+}
+.is-bare .stage {
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .camera {
@@ -36,34 +50,34 @@ body {
   transform-origin: 0 0;
 }
 
-/* Before the first play: one large button over the first frame. */
+/* Before the first play: one large button on the first frame. */
 .start {
   position: fixed;
-  inset: 0;
+  inset: 0 0 100px;
   display: grid;
   place-items: center;
   border: 0;
   padding: 0;
-  background: rgba(0, 0, 0, 0.18);
-  color: var(--on-glass);
+  background: none;
+  color: var(--desk);
   cursor: pointer;
-  transition: opacity 250ms var(--ease);
-}
-.start span {
-  display: grid;
-  place-items: center;
-  width: 84px;
-  height: 84px;
-  border-radius: 50%;
-  background: var(--glass);
-  box-shadow: 0 0 0 1px var(--glass-line), 0 12px 40px rgba(0, 0, 0, 0.35);
-  -webkit-backdrop-filter: blur(20px) saturate(1.5);
-  backdrop-filter: blur(20px) saturate(1.5);
+  transition: opacity 200ms var(--ease);
 }
 .start svg {
-  width: 34px;
-  height: 34px;
-  margin-left: 4px;
+  box-sizing: border-box;
+  width: 76px;
+  height: 76px;
+  padding: 22px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 16px 40px -12px oklch(0 0 0 / 0.45);
+  transition: transform 200ms var(--ease);
+}
+.start:hover svg {
+  transform: scale(1.05);
+}
+.start:active svg {
+  transform: scale(0.97);
 }
 .start.is-gone {
   opacity: 0;
@@ -72,29 +86,27 @@ body {
 
 .controls {
   position: fixed;
-  left: 50%;
-  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  width: min(720px, calc(100vw - 32px));
-  padding: 0 8px;
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: auto auto 1fr auto;
-  grid-auto-rows: 48px;
-  align-items: center;
-  gap: 0 10px;
-  border-radius: 16px;
-  background: var(--glass);
-  box-shadow: 0 0 0 1px var(--glass-line), 0 12px 40px rgba(0, 0, 0, 0.35);
-  -webkit-backdrop-filter: blur(24px) saturate(1.6);
-  backdrop-filter: blur(24px) saturate(1.6);
-  color: var(--on-glass);
-  font: 500 13px/1 system-ui, -apple-system, sans-serif;
+  inset: auto 0 0;
+  padding: 0 24px;
+  color: var(--ink);
+  font: 400 13px/1 system-ui, -apple-system, sans-serif;
   font-variant-numeric: tabular-nums;
   user-select: none;
+  -webkit-user-select: none;
   transition: opacity 300ms var(--ease);
 }
+.is-bare .controls {
+  color-scheme: dark;
+  background: linear-gradient(transparent, oklch(0 0 0 / 0.6));
+}
 
+.line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--line);
+  margin: 0 -8px;
+}
 .controls button {
   display: grid;
   place-items: center;
@@ -103,83 +115,92 @@ body {
   border: 0;
   border-radius: 10px;
   padding: 0;
-  background: transparent;
+  background: none;
   color: inherit;
+  font: inherit;
   cursor: pointer;
-  transition: background-color 150ms ease-out;
+  transition: background-color 120ms ease-out, opacity 120ms ease-out, scale 120ms ease-out;
 }
 .controls button:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--hair);
 }
-.controls button:focus-visible,
-.controls [data-rail]:focus-visible,
-.start:focus-visible span {
-  outline: 2px solid #60a5fa;
+.controls button:active {
+  scale: 0.96;
+}
+.controls :focus-visible,
+.start:focus-visible svg {
+  outline: 2px solid light-dark(oklch(0.59 0.25 263), oklch(0.72 0.17 263));
   outline-offset: 2px;
 }
-
+.start:focus-visible {
+  outline: none;
+}
 .controls [data-time] {
-  min-width: 84px;
-  color: var(--muted-on-glass);
+  margin-right: auto;
+  padding-left: 4px;
+}
+.controls [data-time] span {
+  color: var(--quiet);
 }
 
+/* The rail. */
 .controls [data-rail] {
   position: relative;
-  height: 36px;
+  height: 28px;
+  border-radius: 8px;
   cursor: pointer;
   touch-action: none;
-  border-radius: 6px;
 }
-.controls [data-rail]::before {
-  content: '';
+.controls [data-film] {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 16px;
-  height: 4px;
+  inset: 12px 0;
+  overflow: hidden;
   border-radius: 2px;
-  background: var(--rail);
+  background: var(--hair);
 }
 .controls [data-fill] {
   position: absolute;
-  left: 0;
-  top: 16px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--on-glass);
+  inset: 0 auto 0 0;
+  background: var(--ink);
 }
 .controls [data-thumb] {
   position: absolute;
-  top: 12px;
+  top: 8px;
   width: 12px;
   height: 12px;
   margin-left: -6px;
-  border-radius: 50%;
-  background: var(--on-glass);
-  transform: scale(0.75);
-  transition: transform 150ms var(--ease);
-}
-.controls [data-rail]:hover [data-thumb] {
-  transform: scale(1);
+  border-radius: 6px;
+  background: var(--ink);
+  pointer-events: none;
 }
 
-/* A comment's moment: a small amber dot above the rail. */
+/* Where comments were left: a dot at a moment, and a line along a stretch. */
+.controls [data-dots] i {
+  position: absolute;
+  top: 12px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--comment);
+}
 .controls [data-dots] button {
   position: absolute;
-  top: 3px;
-  width: 16px;
-  height: 16px;
-  margin-left: -8px;
-  border-radius: 50%;
-  background: transparent;
+  top: 2px;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  background: none;
 }
 .controls [data-dots] button::after {
   content: '';
-  position: absolute;
-  inset: 4px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  background: #f2a93b;
-  box-shadow: 0 0 0 1.5px rgba(28, 28, 32, 0.9);
+  background: var(--comment);
+  box-shadow: 0 0 0 2px var(--desk);
+  transition: scale 150ms var(--ease);
+}
+.controls [data-dots] button:hover::after {
+  scale: 1.3;
 }
 
 /* Playing, with the pointer at rest: the controls and the pointer step out of the picture. */
@@ -190,19 +211,24 @@ body.is-resting {
   cursor: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .start,
-  .controls,
-  .controls [data-thumb] {
-    transition: none;
+/* On a narrow window the Comment bar has the bottom to itself, and the video the width. */
+@media (max-width: 759px) {
+  .controls {
+    padding: 0 16px 60px;
+  }
+  .line {
+    height: 48px;
+  }
+  .stage {
+    border-radius: 0;
   }
 }
 
-@media (max-width: 520px) {
-  .controls {
-    gap: 0 4px;
-  }
-  .controls [data-time] {
-    min-width: 0;
+@media (prefers-reduced-motion: reduce) {
+  .start,
+  .start svg,
+  .controls,
+  .controls button {
+    transition: none;
   }
 }

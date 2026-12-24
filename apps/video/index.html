@@ -49,7 +49,7 @@
   <div class="camera">
     <!-- The video's content: an ordinary page, 1280 by 720. -->
     <div class="lesson">
-      <h1 id="title" class="reveal" style="--at: 0.2s">Pythagoras, counted square by square</h1>
+      <h1 id="title">Pythagoras, counted square by square</h1>
       <svg id="diagram" class="diagram" viewBox="20 -15 440 470" aria-label="The diagram">
         <polygon id="big-square" class="frame draw" style="--at: 14.6s" pathLength="1" points="160,160 320,280 440,120 280,0" aria-label="The square on the long side" />
         <g id="cells"></g>
@@ -73,12 +73,20 @@
   </div>
 </main>
 
-<button class="start" type="button" aria-label="Play"><span><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.6v14.8a1 1 0 0 0 1.5.86l12.3-7.4a1 1 0 0 0 0-1.72L8.5 3.74A1 1 0 0 0 7 4.6Z"/></svg></span></button>
+<button class="start" type="button" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a.9.9 0 0 0 1.37.77l11-6.8a.9.9 0 0 0 0-1.54l-11-6.8A.9.9 0 0 0 8 5.2Z"/></svg></button>
 <div class="controls" role="group" aria-label="Video">
-  <button type="button" data-play></button>
-  <span data-time aria-live="off"></span>
-  <div data-rail role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0"><div data-fill></div><div data-thumb></div><div data-dots></div></div>
-  <button type="button" data-screen></button>
+  <div id="timeline" role="group" aria-label="Timeline">
+    <div data-rail role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0">
+      <div data-film><div data-fill></div></div>
+      <div data-dots></div>
+      <div data-thumb></div>
+    </div>
+  </div>
+  <div class="line">
+    <button type="button" data-play></button>
+    <span data-time aria-live="off"></span>
+    <button type="button" data-screen></button>
+  </div>
 </div>
 
 <script>

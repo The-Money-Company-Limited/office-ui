@@ -1,36 +1,50 @@
-// The timeline: for someone who may edit the site, an Edit button that opens the controls into two rows, Camera and
-// Pen, over the same seconds as the rail below them. Each block is one camera move or drawing of video.json. Drag it to
-// move its step; Delete removes it; every change is saved.
-//
-// Moving a step gives it an `at`. The steps after it that have none follow it, as they do when the video plays.
+// The timeline: for someone who may edit the site, an Edit button. The rail opens into the film, and two lanes unfold
+// under it: the zooms, each a swell from the moment the camera sets off until it is back, and the drawings, each in its
+// own ink with a line for as long as it stays on the page. Drag one to move it, drag a zoom's end to hold it longer or
+// shorter, delete it, undo. Every change is saved to video.json.
 
+import { createFilm } from './film.js'
 import { player } from './player.js'
 import { createSaver } from './save.js'
 
-const ROWS = [
-  { part: 'camera', name: 'Camera' },
-  { part: 'marks', name: 'Pen' }
-]
-const NUDGE_MS = 100
-const HINT = 'Drag a block to move it'
+const CAMERA_MS = 1200 // a camera move, as player.js eases it
+const EDGE_PX = 9 // how much of a zoom's end is its handle
+const LANE_PX = 30
 
 // ---------------------------------------------------------------------------------------------------------------
-// Changes to video.json: each takes the video and answers a new one.
+// The video as the timeline holds it: every step with its own `at`, in the order of their moments, and a drawing in a
+// step of its own, so whatever is dragged is all that moves.
 
-// moveStep starts a step at a moment, between the step before it and the next step that has its own `at`.
-function moveStep(video, timings, index, at) {
-  const fixed = video.steps.findIndex((step, i) => i > index && typeof step.at === 'number')
-  const latest = fixed < 0 ? Infinity : timings[index].at + timings[fixed].at - timings[fixed - 1].at
-  const earliest = index > 0 ? timings[index - 1].at : 0
-  const seconds = Math.round(Math.max(earliest, Math.min(at, latest)) / 100) / 10
-  return { ...video, steps: video.steps.map((step, i) => (i === index ? { ...step, at: seconds } : step)) }
+const round = (ms, to = 10) => Math.round(ms / to) * to
+const byTime = (steps) => [...steps].sort((one, other) => one.at - other.at)
+
+function apart(video, timings) {
+  const steps = (video.steps || []).flatMap((step, index) => {
+    const at = round(timings[index].at) / 1000
+    if (!step.camera || !step.marks) return [{ ...step, at }]
+    const { marks, ...rest } = step
+    return [{ ...rest, at }, { at: round(timings[index].marks.at) / 1000, marks }]
+  })
+  return { ...video, steps: byTime(steps.map(({ at, ...step }) => ({ at, ...step }))) }
 }
 
-// removePart takes a camera move or a drawing out of its step, and the step with it when nothing else is left there.
-function removePart(video, index, part) {
-  const { [part]: _, ...rest } = video.steps[index]
-  const left = ['camera', 'marks', 'clear', 'wait'].some((key) => rest[key])
-  return { ...video, steps: video.steps.flatMap((step, i) => (i !== index ? [step] : left ? [rest] : [])) }
+// moved starts some steps at other moments (a Map of step to milliseconds) and answers the new video, and what each
+// step became.
+function moved(video, moments) {
+  const became = new Map(video.steps.map((step) => [step, moments.has(step) ? { ...step, at: round(moments.get(step), 100) / 1000 } : step]))
+  return { video: { ...video, steps: byTime([...became.values()]) }, became }
+}
+
+// without takes a camera move or a drawing out. A step that also wipes the board stays for that.
+function without(video, taken) {
+  return {
+    ...video,
+    steps: video.steps.flatMap((step) => {
+      if (!taken.includes(step)) return [step]
+      const { camera, marks, ...rest } = step
+      return rest.clear ? [rest] : []
+    })
+  }
 }
 
 // format writes video.json with a step a line, as people and agents write it.
@@ -42,179 +56,252 @@ function format({ steps, ...rest }) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The rows and their blocks.
+// What the lanes show.
 
-const bar = document.querySelector('.controls')
-const screenButton = bar.querySelector('[data-screen]')
-const editButton = document.createElement('button')
-editButton.type = 'button'
-editButton.className = 'edit'
-editButton.textContent = 'Edit'
+const zoomed = (step) => Boolean(step.camera?.el) && (step.camera.zoom || 1) !== 1
 
-const timeline = document.createElement('div')
-timeline.className = 'timeline'
-timeline.inert = true
-timeline.innerHTML = `
-  <p class="note" role="status"></p>
-  <div class="tools"><button type="button" data-undo>Undo</button><button type="button" data-delete>Delete</button></div>
-  ${ROWS.map(({ part, name }, row) => `<span class="name" style="--row: ${row}">${name}</span><div class="row" style="--row: ${row}" data-row="${part}"></div>`).join('')}
-  <div class="playhead"><i></i></div>`
-const note = timeline.querySelector('.note')
-const undoButton = timeline.querySelector('[data-undo]')
-const deleteButton = timeline.querySelector('[data-delete]')
-const playhead = timeline.querySelector('.playhead i')
+// zooms are the times the camera is close: from a move in, to the end of the next move.
+function zooms() {
+  const moves = player.video.steps.flatMap((step, index) => (step.camera ? [{ step, at: player.steps[index].at }] : []))
+  return moves.flatMap(({ step, at }, index) => {
+    if (!zoomed(step)) return []
+    const next = moves[index + 1]
+    const back = next && !zoomed(next.step) ? next : null
+    const before = moves[index - 1]
+    const after = back ? moves[index + 2] : next
+    return [{
+      kind: 'zoom',
+      step,
+      back: back?.step,
+      at,
+      end: back ? back.at + CAMERA_MS : next ? next.at : player.duration,
+      from: before ? before.at + (zoomed(before.step) ? 0 : CAMERA_MS) : 0,
+      to: after ? after.at : player.duration
+    }]
+  })
+}
 
-const seconds = (ms) => `${Math.floor(ms / 60000)}:${(Math.floor(ms / 100) / 10 % 60).toFixed(1).padStart(4, '0')}`
+function drawings() {
+  const all = player.video.steps.flatMap((step, index) => {
+    const marks = player.steps[index].marks
+    return marks ? [{ kind: 'drawing', step, at: marks.at, end: marks.at + marks.length, until: marks.drawing.until }] : []
+  })
+  return all.map((one, index) => ({ ...one, from: all[index - 1]?.end ?? 0, to: all[index + 1]?.at ?? player.duration }))
+}
 
-function label(step, part) {
-  if (part === 'camera') return `${(step.camera.el && step.camera.zoom) || 1}×`
+function name({ kind, step }) {
+  if (kind === 'zoom') return `${step.camera.zoom}×`
   const words = step.marks.filter((mark) => mark.write).map((mark) => mark.write)
   const shape = step.marks.find((mark) => mark.shape)?.shape
   return words.join(', ') || (shape ? shape[0].toUpperCase() + shape.slice(1) : 'Drawing')
 }
 
-let chosen = null // { index, part }
-const past = []
-const future = []
+const seconds = (ms) => `${Math.floor(ms / 60000)}:${((round(ms, 100) / 1000) % 60).toFixed(1).padStart(4, '0')}`
 
-const sameBlock = (block, { index, part }) => Number(block.dataset.index) === index && block.dataset.part === part
-const blocks = () => [...timeline.querySelectorAll('.block')]
+// ---------------------------------------------------------------------------------------------------------------
+// The page's parts.
 
-// draw makes a block for each camera move and drawing, and place puts the blocks where they are now.
-function draw() {
-  for (const { part } of ROWS) {
-    const made = (player.video.steps || []).flatMap((step, index) => {
-      if (!player.steps[index][part]) return []
-      const block = document.createElement('div')
-      block.className = 'block'
-      block.tabIndex = 0
-      block.setAttribute('role', 'slider')
-      block.setAttribute('aria-label', `${part === 'camera' ? 'Zoom' : 'Pen'}: ${label(step, part)}`)
-      block.dataset.index = index
-      block.dataset.part = part
-      if (part === 'marks') block.dataset.color = step.marks[0].color || 'amber'
-      block.textContent = label(step, part)
-      return [block]
-    })
-    timeline.querySelector(`[data-row="${part}"]`).replaceChildren(...made)
-  }
-  place()
+const make = (tag, props = {}, ...children) => {
+  const element = Object.assign(document.createElement(tag), props)
+  element.append(...children)
+  return element
+}
+const icon = (path) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`
+
+const controls = document.querySelector('.controls')
+const line = controls.querySelector('.line')
+const screenButton = line.querySelector('[data-screen]')
+const frames = make('div', { className: 'frames' })
+frames.setAttribute('aria-hidden', 'true')
+const zoomLane = make('div', { className: 'lane' })
+const penLane = make('div', { className: 'lane' })
+const lanes = make('div', { className: 'lanes', inert: true }, zoomLane, penLane)
+const note = make('span', { className: 'note' })
+note.setAttribute('role', 'status')
+const deleteButton = make('button', { type: 'button', className: 'tool', title: 'Delete', innerHTML: icon('<path d="M5 7h14M10 7V4.8h4V7M7 7l.8 12h8.4L17 7"/>') })
+deleteButton.setAttribute('aria-label', 'Delete')
+const undoButton = make('button', { type: 'button', className: 'tool', title: 'Undo', innerHTML: icon('<path d="M8 5 4 9l4 4"/><path d="M4 9h10a5 5 0 0 1 0 10h-3"/>') })
+undoButton.setAttribute('aria-label', 'Undo')
+const editButton = make('button', { type: 'button', className: 'edit', textContent: 'Edit' })
+
+let film = null
+let chosen = null // the step of the zoom or drawing chosen
+
+// swell is a zoom's shape: the camera going in, staying close, and coming back.
+function swell(width, ramp, back) {
+  const top = 1
+  const low = LANE_PX - 1
+  const half = ramp / 2
+  const out = back ? `H${width - ramp} C${width - half} ${top} ${width - half} ${low} ${width} ${low}` : `H${width} V${low}`
+  return `<svg width="${width}" height="${LANE_PX}" aria-hidden="true"><path d="M0 ${low} C${half} ${low} ${half} ${top} ${ramp} ${top} ${out}"/></svg>`
 }
 
-function place() {
-  const { duration, steps } = player
-  for (const block of blocks()) {
-    const { at, length } = steps[block.dataset.index][block.dataset.part]
-    block.style.left = `${(at / duration) * 100}%`
-    block.style.width = `${(Math.min(length, duration - at) / duration) * 100}%`
-    block.setAttribute('aria-valuenow', String(at / 1000))
-    block.setAttribute('aria-valuemax', String(duration / 1000))
-    block.setAttribute('aria-valuetext', seconds(at))
-    block.classList.toggle('is-chosen', Boolean(chosen) && sameBlock(block, chosen))
+function draw() {
+  const px = zoomLane.clientWidth / player.duration
+  const place = (item) => {
+    const block = make('div', { className: `block ${item.kind}`, tabIndex: 0 })
+    const width = Math.max(12, (item.end - item.at) * px)
+    block.item = item
+    block.style.left = `${item.at * px}px`
+    block.style.width = `${width}px`
+    block.setAttribute('role', 'slider')
+    block.setAttribute('aria-label', `${item.kind === 'zoom' ? 'Zoom' : 'Drawing'}: ${name(item)}`)
+    block.setAttribute('aria-valuemin', '0')
+    block.setAttribute('aria-valuemax', String(player.duration / 1000))
+    block.setAttribute('aria-valuenow', String(item.at / 1000))
+    block.setAttribute('aria-valuetext', seconds(item.at))
+    block.classList.toggle('is-chosen', item.step === chosen)
+    const label = make('span', { textContent: name(item) })
+    if (item.kind === 'zoom') {
+      const ramp = Math.min(CAMERA_MS * px, width / 2)
+      block.innerHTML = swell(width, ramp, item.back)
+      label.style.marginLeft = `${ramp}px`
+    } else block.dataset.ink = item.step.marks[0].color || 'amber'
+    block.append(label)
+    if (item.kind !== 'drawing') return [block]
+    const stay = make('i', { className: item.until ? 'stay is-wiped' : 'stay' })
+    stay.dataset.ink = block.dataset.ink
+    stay.style.left = `${item.end * px}px`
+    stay.style.width = `${Math.max(0, (item.until ?? player.duration) - item.end) * px}px`
+    return [stay, block]
   }
+  const focused = document.activeElement?.closest?.('.block')
+  zoomLane.replaceChildren(...zooms().flatMap(place))
+  // Every line first, so a later drawing lies over an earlier one's.
+  penLane.replaceChildren(...drawings().flatMap(place).sort((one, other) => other.matches('.stay') - one.matches('.stay')))
+  if (focused) chosenBlock()?.focus({ preventScroll: true })
   undoButton.disabled = !past.length
+  deleteButton.classList.toggle('is-shown', Boolean(chosen))
   deleteButton.disabled = !chosen
 }
 
-// choose shows the moment a block is done, so the picture is what it makes.
-function choose(block) {
-  chosen = block && { index: Number(block.dataset.index), part: block.dataset.part }
-  place()
-  if (chosen) showChosen()
+const chosenBlock = () => [...lanes.querySelectorAll('.block')].find((block) => block.item.step === chosen)
+
+// Choosing one shows the moment it is done: the camera close, the drawing drawn.
+function choose(item) {
+  chosen = item?.step ?? null
+  draw()
+  if (item) player.seek(done(item))
 }
-function showChosen() {
-  const { at, length } = player.steps[chosen.index][chosen.part]
-  player.seek(at + length)
-}
+const done = (item) => (item.kind === 'zoom' ? item.at + CAMERA_MS : item.end)
 
 // ---------------------------------------------------------------------------------------------------------------
 // Editing.
 
 let saver = null
-let before = null // the video as a drag found it
+let ended = false
+const past = []
+const future = []
 
-function change(next, { redraw = false } = {}) {
-  past.push(before || player.video)
-  before = null
-  future.length = 0
-  put(next, redraw)
+function put(video) {
+  player.load(video)
+  if (!video.steps.includes(chosen)) chosen = null
+  draw()
+  film.update()
+  saver.save(format(video))
 }
 
-function put(next, redraw) {
-  player.load(next)
-  if (redraw) {
-    chosen = null
-    draw()
-  } else place()
-  saver.save(format(next))
+function change(video, from = player.video) {
+  past.push(from)
+  future.length = 0
+  put(video)
 }
 
 function undo(from = past, to = future) {
   if (!from.length) return
   to.push(player.video)
-  put(from.pop(), true)
+  put(from.pop())
 }
 
 function removeChosen() {
-  if (chosen) change(removePart(player.video, chosen.index, chosen.part), { redraw: true })
+  const item = chosenBlock()?.item
+  if (item) change(without(player.video, [item.step, item.back]))
 }
 
-timeline.addEventListener('pointerdown', (event) => {
-  const row = event.target.closest('.row')
-  if (!row || event.button !== 0) return
+// dragged is the video with an item, or one end of a zoom, moved by some milliseconds, kept between its neighbours.
+function dragged(video, item, end, by) {
+  const within = (low, high) => Math.max(low, Math.min(by, Math.max(low, high)))
+  const length = item.end - item.at
+  if (end === 'start') return moved(video, new Map([[item.step, item.at + within(item.from - item.at, length - 2 * CAMERA_MS)]]))
+  if (end === 'end') return moved(video, new Map([[item.back, item.end - CAMERA_MS + within(2 * CAMERA_MS - length, item.to - item.end)]]))
+  const shift = within(item.from - item.at, item.to - item.end)
+  const moments = new Map([[item.step, item.at + shift]])
+  if (item.back) moments.set(item.back, item.end - CAMERA_MS + shift)
+  return moved(video, moments)
+}
+
+// endAt is the end of a zoom under the pointer. One that stays close to the end of the video has no end to drag.
+function endAt(block, x) {
+  if (block?.item.kind !== 'zoom') return null
+  const box = block.getBoundingClientRect()
+  if (x - box.left < EDGE_PX) return 'start'
+  return box.right - x < EDGE_PX && block.item.back ? 'end' : null
+}
+
+lanes.addEventListener('pointermove', (event) => {
+  if (!event.buttons) lanes.style.cursor = endAt(event.target.closest('.block'), event.clientX) ? 'ew-resize' : ''
+})
+
+lanes.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0) return
   const block = event.target.closest('.block')
-  choose(block)
-  const box = row.getBoundingClientRect()
-  const toMs = (px) => (px / box.width) * player.duration
-  row.setPointerCapture(event.pointerId)
-  let move
-  if (block) {
-    // The video keeps its length while a block moves, so the seconds under the pointer stay where they are.
-    const { index } = chosen
-    const video = player.video
-    const timings = player.steps
-    const held = player.duration / 1000
-    move = (moved) => {
-      if (!before && Math.abs(moved.clientX - event.clientX) < 3) return
-      before = video
-      player.load({ ...moveStep(video, timings, index, Math.min(timings[index].at + toMs(moved.clientX - event.clientX), held * 1000)), duration: held })
-      place()
-      showChosen()
-      note.textContent = `Starts at ${seconds(player.steps[index][block.dataset.part].at)}`
-    }
-  } else {
-    move = (moved) => player.seek(toMs(moved.clientX - box.left))
-    move(event)
+  const box = zoomLane.getBoundingClientRect()
+  const held = player.duration
+  const toMs = (px) => (px / box.width) * held
+  const item = block?.item
+  const end = endAt(block, event.clientX)
+  const video = player.video
+  choose(item)
+  if (block) chosenBlock().focus({ preventScroll: true })
+  event.preventDefault()
+  lanes.setPointerCapture(event.pointerId)
+  let latest = null
+  const move = (moving) => {
+    if (!item) return player.seek(toMs(moving.clientX - box.left))
+    const px = moving.clientX - event.clientX
+    if (!latest && Math.abs(px) < 3) return
+    lanes.classList.add('is-dragging')
+    const { video: next, became } = dragged(video, item, end, toMs(px))
+    latest = next
+    chosen = became.get(item.step)
+    // The video keeps its length while something moves, so the seconds under the pointer stay where they are.
+    player.load({ ...next, duration: held / 1000 })
+    draw()
+    const now = chosenBlock().item
+    player.seek(end === 'end' ? now.end : done(now))
   }
-  const end = () => {
-    row.removeEventListener('pointermove', move)
-    row.removeEventListener('lostpointercapture', end)
-    if (!before) return
-    const { duration: _, ...moved } = player.video
-    change('duration' in before ? { ...moved, duration: before.duration } : moved)
-    showChosen()
+  const drop = () => {
+    lanes.classList.remove('is-dragging')
+    lanes.removeEventListener('pointermove', move)
+    lanes.removeEventListener('lostpointercapture', drop)
+    if (latest) change(latest, video)
   }
-  row.addEventListener('pointermove', move)
-  row.addEventListener('lostpointercapture', end)
+  if (!item) move(event)
+  lanes.addEventListener('pointermove', move)
+  lanes.addEventListener('lostpointercapture', drop)
 })
 
-timeline.addEventListener('focusin', (event) => {
-  if (event.target.matches('.block:focus-visible') && !(chosen && sameBlock(event.target, chosen))) choose(event.target)
+lanes.addEventListener('focusin', (event) => {
+  const item = event.target.item
+  if (item && item.step !== chosen && event.target.matches(':focus-visible')) choose(item)
 })
 
-timeline.addEventListener('keydown', (event) => {
-  if (!chosen || !event.target.matches('.block') || event.metaKey || event.ctrlKey || event.altKey) return
-  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-    event.stopPropagation()
-    const by = (event.key === 'ArrowLeft' ? -1 : 1) * NUDGE_MS * (event.shiftKey ? 10 : 1)
-    change(moveStep(player.video, player.steps, chosen.index, player.steps[chosen.index].at + by))
-    showChosen()
-  }
+lanes.addEventListener('keydown', (event) => {
+  const item = event.target.item
+  if (!item || event.metaKey || event.ctrlKey || event.altKey) return
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+  event.stopPropagation()
+  const by = (event.key === 'ArrowLeft' ? -100 : 100) * (event.shiftKey ? 10 : 1)
+  const { video, became } = dragged(player.video, item, null, by)
+  chosen = became.get(item.step)
+  change(video)
+  player.seek(done(chosenBlock().item))
 })
 
 document.addEventListener('keydown', (event) => {
-  if (timeline.inert || ended || event.target.closest?.('input, textarea, [contenteditable]')) return
+  if (lanes.inert || ended || event.target.closest?.('input, textarea, [contenteditable]')) return
   if (event.key === 'Backspace' || event.key === 'Delete') removeChosen()
+  else if (event.key === 'Escape' && chosen) choose(null)
   else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
     event.preventDefault()
     if (event.shiftKey) undo(future, past)
@@ -228,58 +315,61 @@ deleteButton.addEventListener('click', removeChosen)
 // ---------------------------------------------------------------------------------------------------------------
 // Opening and closing.
 
-let opened = false
 async function open() {
-  if (!opened) {
-    // Edit what the release this page came from holds, not what is live by now.
+  if (!film) {
     try {
+      // Edit what the release this page came from holds, not what is live by now.
       player.load(JSON.parse(await saver.read()))
+      player.load(apart(player.video, player.steps))
     } catch (error) {
       console.error(error)
       say({ text: "Couldn't open the timeline.", ended: true })
+      return
     }
-    opened = true
+    film = createFilm(frames)
+    film.open()
   }
   draw()
   setOpen(true)
 }
 
 function setOpen(open) {
-  timeline.inert = !open
+  lanes.inert = !open || ended
   editButton.textContent = open ? 'Done' : 'Edit'
   document.body.classList.toggle('is-editing', open)
-  // The room the open controls take, up to the window's bottom, and a little air.
-  player.makeRoom(open ? innerHeight - bar.getBoundingClientRect().bottom + 48 + timeline.scrollHeight + 16 : 0)
   if (!open) chosen = null
 }
-editButton.addEventListener('click', () => (timeline.inert ? open() : setOpen(false)))
+editButton.addEventListener('click', () => (document.body.classList.contains('is-editing') ? setOpen(false) : open()))
 
-// say shows what saving says. When it has ended, the blocks hold still and the page can be loaded again.
-let ended = false
+window.addEventListener('resize', () => {
+  if (!film) return
+  draw()
+  film.open()
+})
+
+// say shows what saving says. When it has ended, the timeline holds still and the page can be loaded again.
 function say({ text, ended: over = false }) {
   note.textContent = text
   if (!over) return
   ended = true
-  for (const part of timeline.querySelectorAll('.row, .tools')) part.inert = true
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.textContent = 'Reload'
-  button.addEventListener('click', () => location.reload())
-  note.append(button)
+  lanes.inert = true
+  undoButton.disabled = deleteButton.disabled = true
+  const reload = make('button', { type: 'button', textContent: 'Reload' })
+  reload.addEventListener('click', () => location.reload())
+  note.append(reload)
 }
 
-player.watch(() => (playhead.style.left = `${player.duration ? (player.now / player.duration) * 100 : 0}%`))
 await player.ready
-note.textContent = HINT
 saver = createSaver({
   path: 'video.json',
   onStatus: say,
   onAccess(canSave) {
     if (canSave && !editButton.isConnected) {
-      bar.prepend(timeline)
-      screenButton.before(editButton)
-      bar.classList.add('can-edit')
+      controls.querySelector('[data-film]').prepend(frames)
+      controls.querySelector('#timeline').append(lanes)
+      line.querySelector('[data-time]').after(note)
+      screenButton.before(deleteButton, undoButton, editButton)
     }
-    editButton.hidden = !canSave && timeline.inert
+    editButton.hidden = !canSave && lanes.inert
   }
 })

@@ -7,7 +7,7 @@
 // moment this page says it shows. That script also asks this page to go to a moment: when someone opens a comment left
 // at one, or begins to comment and the page should hold still.
 //
-// `player`, at the end, is what another file on the page works with: editor.js is one.
+// `player`, at the end, is what the page's other files work with: film.js draws its frames, editor.js edits it.
 //
 // No build step: edit this file and publish.
 
@@ -44,7 +44,7 @@ function plan(video) {
   let end = 0
   for (const step of video.steps || []) {
     const at = typeof step.at === 'number' ? step.at * 1000 : next
-    const timing = { at }
+    const timing = { at, length: 0 }
     let length = 0
     if (step.camera) {
       timing.camera = { at, length: CAMERA_MS }
@@ -60,12 +60,13 @@ function plan(video) {
       // A drawing waits for a camera move in the same step to land.
       const start = at + (step.camera ? CAMERA_MS : 0)
       drawings.push({ at: Math.round(start), by: video.by, marks: step.marks })
-      timing.marks = { at: start, length: drawingMs(step.marks) }
+      timing.marks = { at: start, length: drawingMs(step.marks), drawing: drawings.at(-1) }
       length = Math.max(length, start - at + timing.marks.length)
     }
     if (typeof step.wait === 'number') length = Math.max(length, step.wait * 1000)
     next = at + length + GAP_MS
     end = Math.max(end, at + length)
+    timing.length = length
     steps.push(timing)
   }
   return { drawings, shots, steps, end }
@@ -92,13 +93,19 @@ let planned = { drawings: [], shots: [], steps: [], end: 0 }
 let duration = 0
 let animations = []
 let now = 0
-let room = 0 // the height kept free under the stage
 
-// The stage is drawn at its own size (1280 by 720) and scaled to fit the window above the room kept under it, with the
-// surround around it.
+// The stage is drawn at its own size (1280 by 720) and scaled to fit the window above the controls, which never cover
+// it. In full screen, and when there are no controls (an export films the picture alone), it fills the window.
 function fit() {
-  const scale = Math.min(window.innerWidth / stage.offsetWidth, (window.innerHeight - room) / stage.offsetHeight)
-  stage.style.transform = `translate(-50%, calc(-50% - ${room / 2}px)) scale(${scale})`
+  const bar = document.querySelector('.controls')
+  const bare = Boolean(document.fullscreenElement) || !bar.offsetHeight
+  document.body.classList.toggle('is-bare', bare)
+  const side = bare || window.innerWidth < 760 ? 0 : 24
+  const top = bare ? 0 : 16
+  const width = window.innerWidth - side * 2
+  const height = window.innerHeight - top - (bare ? 0 : bar.offsetHeight)
+  const scale = Math.max(0.05, Math.min(width / stage.offsetWidth, height / stage.offsetHeight))
+  stage.style.transform = `translate(-50%, -50%) translateY(${top + height / 2 - window.innerHeight / 2}px) scale(${scale})`
 }
 
 // load takes the video as video.json holds it: at the start, and again whenever it is edited.
@@ -109,6 +116,9 @@ function load(next) {
   duration = typeof video.duration === 'number' ? video.duration * 1000 : Math.max(planned.end + TAIL_MS, animated)
   frame()
   window.postMessage({ cool: 'video', type: 'ink', drawings: planned.drawings }, location.origin)
+  // Where the comment script lets people choose the part of the video they comment on.
+  window.postMessage({ cool: 'video', type: 'timeline', el: '#timeline', ms: Math.round(duration) }, location.origin)
+  controls.mark()
 }
 
 // frame works out where each shot puts the camera: its element's centre in the middle of the stage, zoomed, resting
@@ -149,20 +159,24 @@ function cameraAt(ms) {
   return { x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part, zoom: from.zoom + (to.zoom - from.zoom) * part }
 }
 
+function cameraTransform(ms) {
+  const { x, y, zoom } = cameraAt(ms)
+  return `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${zoom.toFixed(4)})`
+}
+
 // show puts everything where it is at a moment. It keeps nothing from the frame before, so any moment can follow any
 // other.
 function show(ms) {
   now = clamp(ms, 0, duration)
   for (const animation of animations) animation.currentTime = now
-  const at = cameraAt(now)
-  camera.style.transform = `translate(${at.x.toFixed(2)}px, ${at.y.toFixed(2)}px) scale(${at.zoom.toFixed(4)})`
+  camera.style.transform = cameraTransform(now)
   // The comment script draws the video's drawings as of this moment.
   window.postMessage({ cool: 'video', type: 'now', ms: Math.round(now) }, location.origin)
   controls.draw()
   for (const watcher of watchers) watcher()
 }
 
-// Told after every moment shown.
+// Told after every moment shown, and whenever the video is loaded.
 const watchers = new Set()
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -205,8 +219,8 @@ function pause() {
 const toggle = () => (playing ? pause() : play())
 const seek = (ms) => show(ms)
 
-// The comment script asks for a moment (hold it there), and says at which moments the page's comments were left (dots
-// on the timeline).
+// The comment script asks for a moment (hold it there), and says which moments the page's comments start at, and which
+// stretches of the video they are about.
 window.addEventListener('message', (event) => {
   const message = event.data
   if (event.source !== window || event.origin !== location.origin || !message || message.cool !== 'video') return
@@ -214,21 +228,22 @@ window.addEventListener('message', (event) => {
     pause()
     show(message.ms)
   } else if (message.type === 'comments' && Array.isArray(message.moments)) {
-    controls.mark(message.moments.filter((ms) => typeof ms === 'number'))
+    controls.mark(message)
   }
 })
 
 // ---------------------------------------------------------------------------------------------------------------
-// The controls: one bar that floats at the bottom and fades while the video plays and the pointer rests.
+// The controls: the rail, and one line under it that leaves its middle to the Comment bar. They fade while the video
+// plays and the pointer rests.
 
 const ICONS = {
-  play: '<path d="M7 4.6v14.8a1 1 0 0 0 1.5.86l12.3-7.4a1 1 0 0 0 0-1.72L8.5 3.74A1 1 0 0 0 7 4.6Z"/>',
-  pause: '<rect x="6" y="4" width="4.2" height="16" rx="1.2"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.2"/>',
-  replay: '<path d="M12 5a7 7 0 1 1-6.93 8h2.02A5 5 0 1 0 12 7v3L7.5 6 12 2v3Z"/>',
-  enter: '<path d="M4 9V5a1 1 0 0 1 1-1h4v2H6v3H4Zm11-5h4a1 1 0 0 1 1 1v4h-2V6h-3V4ZM6 15v3h3v2H5a1 1 0 0 1-1-1v-4h2Zm12 0h2v4a1 1 0 0 1-1 1h-4v-2h3v-3Z"/>',
-  leave: '<path d="M9 4h2v6a1 1 0 0 1-1 1H4V9h5V4Zm4 0h2v5h5v2h-6a1 1 0 0 1-1-1V4Zm-9 9h6a1 1 0 0 1 1 1v6H9v-5H4v-2Zm10 0h6v2h-5v5h-2v-6a1 1 0 0 1 1-1Z"/>'
+  play: '<path fill="currentColor" stroke="none" d="M8 5.2v13.6a.9.9 0 0 0 1.37.77l11-6.8a.9.9 0 0 0 0-1.54l-11-6.8A.9.9 0 0 0 8 5.2Z"/>',
+  pause: '<g fill="currentColor" stroke="none"><rect x="6.5" y="4.5" width="4" height="15" rx="1.2"/><rect x="13.5" y="4.5" width="4" height="15" rx="1.2"/></g>',
+  replay: '<path d="M4.5 12a7.5 7.5 0 1 0 2.6-5.7L4.5 8.6"/><path d="M4.5 4.2v4.4h4.4"/>',
+  enter: '<path d="M9 4.5H4.5V9M15 4.5h4.5V9M9 19.5H4.5V15M15 19.5h4.5V15"/>',
+  leave: '<path d="M4.5 9H9V4.5M19.5 9H15V4.5M4.5 15H9v4.5M19.5 15H15v4.5"/>'
 }
-const icon = (name) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">${ICONS[name]}</svg>`
+const icon = (name) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`
 
 const controls = (() => {
   const bar = document.querySelector('.controls')
@@ -253,7 +268,7 @@ const controls = (() => {
     const ended = !playing && duration > 0 && now >= duration
     playButton.innerHTML = icon(playing ? 'pause' : ended ? 'replay' : 'play')
     playButton.setAttribute('aria-label', playing ? 'Pause' : ended ? 'Play again' : 'Play')
-    time.textContent = clock(now) + ' / ' + clock(duration)
+    time.innerHTML = `${clock(now)}<span> / ${clock(duration)}</span>`
     const part = duration ? (now / duration) * 100 : 0
     fill.style.width = part + '%'
     thumb.style.left = part + '%'
@@ -331,23 +346,32 @@ const controls = (() => {
     }
   })
 
-  // A dot on the timeline for each moment a comment was left at; pressing one goes there, where its pin shows.
+  // On the timeline, a dot at each moment a comment starts at, and a line along each stretch one is about. Pressing a dot
+  // goes there, where the comment's pin shows.
   const dots = bar.querySelector('[data-dots]')
-  function mark(moments) {
-    dots.replaceChildren(
-      ...moments.map((ms) => {
-        const dot = document.createElement('button')
-        dot.type = 'button'
-        dot.style.left = (duration ? clamp(ms / duration, 0, 1) * 100 : 0) + '%'
-        dot.setAttribute('aria-label', 'Comment at ' + clock(ms))
-        dot.addEventListener('pointerdown', (event) => event.stopPropagation())
-        dot.addEventListener('click', () => {
-          pause()
-          seek(ms)
-        })
-        return dot
+  let marked = { moments: [] }
+  function mark(comments = marked) {
+    marked = comments
+    const place = (ms) => (duration ? clamp(ms / duration, 0, 1) * 100 : 0)
+    const lines = (comments.stretches || []).map(({ at, until }) => {
+      const line = document.createElement('i')
+      line.style.left = place(at) + '%'
+      line.style.width = place(until) - place(at) + '%'
+      return line
+    })
+    const starts = comments.moments.map((ms) => {
+      const dot = document.createElement('button')
+      dot.type = 'button'
+      dot.style.left = place(ms) + '%'
+      dot.setAttribute('aria-label', 'Comment at ' + clock(ms))
+      dot.addEventListener('pointerdown', (event) => event.stopPropagation())
+      dot.addEventListener('click', () => {
+        pause()
+        seek(ms)
       })
-    )
+      return dot
+    })
+    dots.replaceChildren(...lines, ...starts)
   }
 
   return { draw, wake, mark }
@@ -364,6 +388,15 @@ async function start() {
   for (const animation of animations) animation.pause()
   fit()
   load(file)
+  // The controls open and close around the timeline: the stage follows them.
+  new ResizeObserver(() => {
+    fit()
+    show(now)
+  }).observe(document.querySelector('.controls'))
+  document.addEventListener('fullscreenchange', () => {
+    fit()
+    show(now)
+  })
   const missing = unmatched(video)
   if (missing.length) console.warn('video.json: each el must match exactly one element; these do not:', missing.join(', '))
   window.addEventListener('resize', () => {
@@ -387,22 +420,6 @@ async function start() {
   // For filming: the export seeks frame by frame and waits for this.
   window.__video = { duration, seek: show, unmatched: missing }
 }
-
-// makeRoom keeps px free under the stage, which moves over as it goes.
-function makeRoom(px) {
-  const from = room
-  const began = performance.now()
-  const move = (stamp) => {
-    const part = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : clamp((stamp - began) / 250, 0, 1)
-    room = from + (px - from) * (1 - Math.pow(1 - part, 3))
-    fit()
-    show(now)
-    if (part < 1) roomFrame = requestAnimationFrame(move)
-  }
-  cancelAnimationFrame(roomFrame)
-  roomFrame = requestAnimationFrame(move)
-}
-let roomFrame = 0
 
 export const player = {
   ready: start(),
@@ -428,5 +445,9 @@ export const player = {
     show(ms)
   },
   watch: (watcher) => watchers.add(watcher),
-  makeRoom
+  // The page's own animations, and where the camera is at a moment, for a picture of one.
+  get animations() {
+    return animations
+  },
+  cameraTransform
 }
