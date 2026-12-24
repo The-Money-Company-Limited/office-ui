@@ -22,12 +22,20 @@ export const make = (tag, props = {}, ...children) => {
   element.append(...children)
   return element
 }
-export const button = (label, name, press) => {
-  const element = make('button', { type: 'button', title: label, innerHTML: icon(name) })
+// name says what a button does now, and shows it.
+const name = (element, label, sign) => {
+  if (element.title === label) return
+  element.title = label
   element.setAttribute('aria-label', label)
+  element.innerHTML = icon(sign)
+}
+export const button = (label, sign, press) => {
+  const element = make('button', { type: 'button' })
+  name(element, label, sign)
   element.addEventListener('click', press)
   return element
 }
+export const isTyping = ({ target }) => target instanceof HTMLElement && Boolean(target.closest('input, textarea, select, [contenteditable]:focus'))
 
 export function createControls(video) {
   const parts = make('div', { className: 'parts' })
@@ -51,9 +59,14 @@ export function createControls(video) {
   element.setAttribute('aria-label', 'Video')
 
   // Before the first play the picture is the video's cover: its first step, whole, and one button that says how long
-  // it takes.
+  // it takes. A link to a part of the video opens on that part, and the button plays it.
   const start = make('button', { type: 'button', className: 'start' })
   start.addEventListener('click', () => video.play())
+  let coverAt = 0
+  function cover(part) {
+    coverAt = part ? part.at : 0
+    start.innerHTML = `${icon('play')}<span>Play</span> ${part ? `${clock(part.at)} – ${clock(part.until)}` : clock(video.duration)}`
+  }
 
   // ---------------------------------------------------------------------------------------------------------------
   // The timeline.
@@ -72,24 +85,24 @@ export function createControls(video) {
       part.style.width = `${place(until) - place(at)}%`
     })
     timeline.setAttribute('aria-valuemax', String(Math.round(video.duration / 1000)))
-    start.innerHTML = `${icon('play')}<span>Play</span> ${clock(video.duration)}`
+    cover(null)
     mark()
   }
 
   let shown = ''
   function draw() {
-    const { now, playing, duration, steps, index } = video
+    const { now, playing, duration, steps, index, part } = video
     const ended = !playing && duration > 0 && now >= duration
     const state = playing ? 'pause' : ended ? 'replay' : 'play'
     if (shown !== state) {
       shown = state
       document.body.classList.toggle('is-playing', playing)
-      playButton.innerHTML = icon(state)
-      playButton.title = { pause: 'Pause', replay: 'Play again', play: 'Play' }[state]
-      playButton.setAttribute('aria-label', playButton.title)
       wake()
     }
-    time.innerHTML = `${clock(now)}<span> / ${clock(duration)}</span>`
+    document.body.classList.toggle('has-part', part !== null)
+    name(playButton, { pause: 'Pause', replay: 'Play again', play: part ? 'Play this part' : 'Play' }[state], state)
+    if (!copied) name(linkButton, part ? 'Copy link to this part' : 'Copy link', 'link')
+    time.innerHTML = part ? `${clock(part.at)} – ${clock(part.until)}` : `${clock(now)}<span> / ${clock(duration)}</span>`
     steps.forEach(({ at, until }, order) => {
       const part = parts.children[order]
       part.classList.toggle('is-on', order === index)
@@ -98,7 +111,7 @@ export function createControls(video) {
     head.style.left = `${place(now)}%`
     timeline.setAttribute('aria-valuenow', String(Math.round(now / 1000)))
     timeline.setAttribute('aria-valuetext', `${clock(now)}. ${steps[index]?.step.say ?? ''}`)
-    if (playing || now > 0) start.classList.add('is-gone')
+    if (playing || now !== coverAt) start.classList.add('is-gone')
   }
 
   // Under the pointer: what is said there, or what the editor has to say. Nowhere (null) puts it away.
@@ -113,23 +126,8 @@ export function createControls(video) {
     tip.classList.add('is-shown')
   }
 
-  // Scrubbing: the picture follows the pointer; a video that was playing plays on when it lets go.
-  let resume = false
-  timeline.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || event.defaultPrevented) return
-    resume = video.playing
-    timeline.setPointerCapture(event.pointerId)
-    video.seek(momentAt(event.clientX))
-  })
   timeline.addEventListener('pointermove', (event) => {
     if (event.pointerType === 'mouse' && !document.body.classList.contains('is-editing')) point(event.clientX)
-    if (timeline.hasPointerCapture(event.pointerId) && !event.defaultPrevented) video.seek(momentAt(event.clientX))
-  })
-  timeline.addEventListener('pointerup', (event) => {
-    if (!timeline.hasPointerCapture(event.pointerId)) return
-    timeline.releasePointerCapture(event.pointerId)
-    if (resume) video.play()
-    resume = false
   })
   timeline.addEventListener('pointerleave', () => point(null))
 
@@ -166,21 +164,18 @@ export function createControls(video) {
   // ---------------------------------------------------------------------------------------------------------------
   // The line.
 
+  let copied = 0
   async function copyLink() {
-    const seconds = Math.round(video.now / 100) / 10
-    const url = location.origin + location.pathname + (seconds > 0 && video.now < video.duration ? `#t=${seconds}` : '')
     try {
-      await navigator.clipboard.writeText(url)
+      await navigator.clipboard.writeText(video.address())
     } catch {
       return
     }
-    linkButton.innerHTML = icon('done')
-    linkButton.title = 'Copied'
-    linkButton.setAttribute('aria-label', 'Copied')
-    setTimeout(() => {
-      linkButton.innerHTML = icon('link')
-      linkButton.title = 'Copy link'
-      linkButton.setAttribute('aria-label', 'Copy link')
+    name(linkButton, 'Copied', 'done')
+    clearTimeout(copied)
+    copied = setTimeout(() => {
+      copied = 0
+      draw()
     }, 1600)
   }
 
@@ -190,9 +185,7 @@ export function createControls(video) {
   }
   document.addEventListener('fullscreenchange', () => {
     const full = Boolean(document.fullscreenElement)
-    screenButton.innerHTML = icon(full ? 'leave' : 'enter')
-    screenButton.title = full ? 'Exit full screen' : 'Full screen'
-    screenButton.setAttribute('aria-label', screenButton.title)
+    name(screenButton, full ? 'Exit full screen' : 'Full screen', full ? 'leave' : 'enter')
   })
   if (!document.fullscreenEnabled) screenButton.hidden = true
 
@@ -206,8 +199,7 @@ export function createControls(video) {
   element.addEventListener('pointerleave', wake)
 
   document.addEventListener('keydown', (event) => {
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
-    if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable]:focus')) return
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || isTyping(event)) return
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
     if (key === ' ' || key === 'k') {
       // Space on a focused button presses it; anywhere else it plays and pauses.
@@ -222,5 +214,5 @@ export function createControls(video) {
     event.preventDefault()
   })
 
-  return { element, start, timeline, track, parts, right, time, load, draw, point, mark, changed }
+  return { element, start, timeline, track, parts, right, time, place, momentAt, load, cover, draw, point, mark, changed }
 }

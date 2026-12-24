@@ -250,6 +250,63 @@ main {
   font-weight: 400;
 }
 
+/* A part that was picked: a frame around it, with an end to pull at each side. */
+.pick {
+  position: absolute;
+  inset-block: 0;
+  z-index: 1;
+  background: color-mix(in oklab, var(--blue) 16%, transparent);
+  pointer-events: none;
+}
+.pick[hidden] {
+  display: none;
+}
+.pick::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-block: 2px solid var(--blue);
+}
+.pick i {
+  position: absolute;
+  inset-block: 0;
+  right: 100%;
+  width: 10px;
+  border-radius: 6px 0 0 6px;
+  background: var(--blue);
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+.pick i + i {
+  right: auto;
+  left: 100%;
+  border-radius: 0 6px 6px 0;
+}
+.pick i::before {
+  content: '';
+  position: absolute;
+  inset: 7px 4px;
+  border-radius: 1px;
+  background: oklch(1 0 0 / 0.85);
+}
+/* An end is easier to take hold of than it looks. */
+.pick i::after {
+  content: '';
+  position: absolute;
+  inset: -8px -8px -8px -10px;
+}
+.pick i + i::after {
+  inset: -8px -10px -8px -8px;
+}
+.is-picking,
+.is-picking * {
+  cursor: ew-resize;
+}
+/* The end that moves says where it is. */
+.has-part:not(.is-playing) #timeline .head {
+  opacity: 0;
+}
+
 /* Where comments were left: a dot at a moment, and a line along a stretch. */
 .dots {
   position: absolute;

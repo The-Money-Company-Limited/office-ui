@@ -6,6 +6,7 @@
 //   stage.js     the stage at a moment
 //   words.js     the sentence at a moment
 //   controls.js  the timeline and the buttons
+//   pick.js      a part of it, picked on the timeline
 //   editor.js    changing it on the page
 //
 // This file is the clock, and what ties them together. The drawings are not drawn here: they are handed to the Cool
@@ -13,6 +14,7 @@
 // it shows. No build step: edit and publish.
 
 import { createControls } from './controls.js'
+import { createPick } from './pick.js'
 import { faults, list } from './plan.js'
 import { createStage } from './stage.js'
 import { createWords } from './words.js'
@@ -26,10 +28,11 @@ const clamp = (value, low, high) => Math.min(high, Math.max(low, value))
 let stage
 let words
 let controls
+let pick
 let now = 0
 let playing = false
 let last = 0
-let stop = null // a single step plays until here
+let stop = null // a single step, or a part that was picked, plays until here
 let wasEditing = false // before the page loaded again
 let rested = null // what waits for the video to rest
 
@@ -61,8 +64,13 @@ function tick(stamp) {
   requestAnimationFrame(tick)
 }
 
+// play plays on to the end. While a part is picked, it plays that part.
 function play(until = null) {
   if (!duration()) return
+  if (until === null && pick.part) {
+    until = pick.part.until - 1
+    if (now < pick.part.at || now >= until) show(pick.part.at)
+  }
   stop = until
   if (now >= (stop ?? duration())) show(0)
   if (playing) return
@@ -81,14 +89,20 @@ function pause() {
   rested = null
 }
 
-function seek(ms) {
+function hold(ms) {
   pause()
   show(ms)
+}
+
+function seek(ms) {
+  pick.clear()
+  hold(ms)
 }
 
 // next and back move by a step. While the video plays it plays on from there. While it rests, the next step plays and
 // rests at its end, so someone can go through it at their own pace, and the one before is shown as it ended.
 function next() {
+  pick.clear()
   const index = current() + 1
   if (index >= steps().length) return show(duration())
   const all = playing && stop === null
@@ -97,6 +111,7 @@ function next() {
 }
 
 function back() {
+  pick.clear()
   const index = current()
   const { at } = steps()[index]
   if (playing && stop === null) return show(now - at > 1200 || index === 0 ? at : steps()[index - 1].at)
@@ -117,6 +132,25 @@ function answer() {
   say('comment', { ms: at, until })
 }
 
+// A link may be about a moment, #t=22, or a part, #t=12.4,19: in the hash, so that it stays the same page for its
+// comments.
+function address() {
+  const seconds = (ms) => Math.round(ms) / 1000
+  const { part } = pick
+  const t = part ? `${seconds(part.at)},${seconds(part.until)}` : now > 0 && now < duration() ? seconds(Math.round(now / 100) * 100) : null
+  return location.origin + location.pathname + (t === null ? '' : `#t=${t}`)
+}
+
+function linked() {
+  const [at, until] = (new URLSearchParams(location.hash.slice(1)).get('t') || '0').split(',').map((seconds) => clamp(Number(seconds) * 1000 || 0, 0, duration()))
+  return until > at ? { at, until } : { at }
+}
+
+function follow({ at, until }) {
+  seek(at)
+  if (until) pick.set({ at, until })
+}
+
 // Pressing the picture plays and pauses, but for a press on something in it that takes one, or one that selects words.
 function pressable(element) {
   let wasWriting = false
@@ -129,6 +163,7 @@ function pressable(element) {
 }
 
 function load(video) {
+  pick.clear()
   stage.load(video)
   words.load(video)
   // A drawing goes with its step; the last step's stays, as the video rests on it.
@@ -168,14 +203,21 @@ async function start() {
   await document.fonts.ready
   stage = createStage(main)
   words = createWords({ answer })
-  controls = createControls({
+  const playback = {
     get playing() { return playing },
     get now() { return now },
     get duration() { return duration() },
     get steps() { return steps() },
     get index() { return current() },
+    get part() { return pick?.part ?? null },
     toggle: () => (playing ? pause() : play()),
-    play, seek, next, back, settled
+    play, hold, seek, next, back, address
+  }
+  controls = createControls(playback)
+  // The comment script comments on the part that is picked.
+  pick = createPick(playback, controls, () => {
+    say('part', { ms: pick.part?.at, until: pick.part?.until })
+    controls.draw()
   })
   stage.element.after(controls.start, words.element, controls.element)
   pressable(stage.element)
@@ -185,14 +227,18 @@ async function start() {
   fit()
   stage.measure()
 
-  // A link may start at a moment, in the hash so that it stays the same page for its comments; a reload comes back to
-  // the step it left.
-  const linked = () => Number(new URLSearchParams(location.hash.slice(1)).get('t')) * 1000
+  // A reload comes back to the step it left; any other visit starts where the link says.
   const kept = takePlace()
   wasEditing = Boolean(kept?.editing)
-  if (kept) controls.changed(kept.changed)
-  show(kept ? Math.min(kept.ms, duration()) : linked() || 0)
-  window.addEventListener('hashchange', () => seek(linked() || 0))
+  if (kept) {
+    controls.changed(kept.changed)
+    show(Math.min(kept.ms, duration()))
+  } else {
+    const part = linked()
+    if (part.until) controls.cover(part)
+    follow(part)
+  }
+  window.addEventListener('hashchange', () => follow(linked()))
   window.addEventListener('pagehide', keepPlace)
   window.addEventListener('resize', refit)
   document.addEventListener('fullscreenchange', refit)
