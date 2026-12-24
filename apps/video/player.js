@@ -7,6 +7,8 @@
 // moment this page says it shows. That script also asks this page to go to a moment: when someone opens a comment left
 // at one, or begins to comment and the page should hold still.
 //
+// `player`, at the end, is what another file on the page works with: editor.js is one.
+//
 // No build step: edit this file and publish.
 
 const CAMERA_MS = 1200 // a camera move eases over this long
@@ -31,17 +33,21 @@ const clamp = (value, low, high) => Math.min(high, Math.max(low, value))
 const clock = (ms) => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0')
 
 // ---------------------------------------------------------------------------------------------------------------
-// The video: video.json read into drawings (for the comment script), camera shots and a duration.
+// The video: video.json read into drawings (for the comment script), camera shots, a duration, and when each step's
+// camera move and drawing happen.
 
 function plan(video) {
   const drawings = []
   const shots = [{ at: 0, el: null, zoom: 1 }]
+  const steps = []
   let next = 0 // when the next step starts, if it gives no time of its own
   let end = 0
   for (const step of video.steps || []) {
     const at = typeof step.at === 'number' ? step.at * 1000 : next
+    const timing = { at }
     let length = 0
     if (step.camera) {
+      timing.camera = { at, length: CAMERA_MS }
       shots.push({ at, el: step.camera.el || null, zoom: step.camera.zoom || 1 })
       length = Math.max(length, CAMERA_MS)
     }
@@ -54,13 +60,15 @@ function plan(video) {
       // A drawing waits for a camera move in the same step to land.
       const start = at + (step.camera ? CAMERA_MS : 0)
       drawings.push({ at: Math.round(start), by: video.by, marks: step.marks })
-      length = Math.max(length, start - at + drawingMs(step.marks))
+      timing.marks = { at: start, length: drawingMs(step.marks) }
+      length = Math.max(length, start - at + timing.marks.length)
     }
     if (typeof step.wait === 'number') length = Math.max(length, step.wait * 1000)
     next = at + length + GAP_MS
     end = Math.max(end, at + length)
+    steps.push(timing)
   }
-  return { drawings, shots, end }
+  return { drawings, shots, steps, end }
 }
 
 // unmatched lists the `el` selectors of video.json that do not match exactly one element of the page: a mark on one
@@ -79,15 +87,28 @@ function unmatched(video) {
 // ---------------------------------------------------------------------------------------------------------------
 // The picture as of a moment.
 
+let video = {}
+let planned = { drawings: [], shots: [], steps: [], end: 0 }
 let duration = 0
-let shots = []
 let animations = []
 let now = 0
+let room = 0 // the height kept free under the stage
 
-// The stage is drawn at its own size (1280 by 720) and scaled to fit the window, with the surround around it.
+// The stage is drawn at its own size (1280 by 720) and scaled to fit the window above the room kept under it, with the
+// surround around it.
 function fit() {
-  const scale = Math.min(window.innerWidth / stage.offsetWidth, window.innerHeight / stage.offsetHeight)
-  stage.style.transform = `translate(-50%, -50%) scale(${scale})`
+  const scale = Math.min(window.innerWidth / stage.offsetWidth, (window.innerHeight - room) / stage.offsetHeight)
+  stage.style.transform = `translate(-50%, calc(-50% - ${room / 2}px)) scale(${scale})`
+}
+
+// load takes the video as video.json holds it: at the start, and again whenever it is edited.
+function load(next) {
+  video = next
+  planned = plan(video)
+  const animated = animations.reduce((end, animation) => Math.max(end, animation.effect.getComputedTiming().endTime || 0), 0)
+  duration = typeof video.duration === 'number' ? video.duration * 1000 : Math.max(planned.end + TAIL_MS, animated)
+  frame()
+  window.postMessage({ cool: 'video', type: 'ink', drawings: planned.drawings }, location.origin)
 }
 
 // frame works out where each shot puts the camera: its element's centre in the middle of the stage, zoomed, resting
@@ -100,7 +121,7 @@ function frame() {
   const height = stage.offsetHeight
   const stageBox = stage.getBoundingClientRect()
   const scale = stageBox.width / width
-  for (const shot of shots) {
+  for (const shot of planned.shots) {
     const element = shot.el && stage.querySelector(shot.el)
     if (!element || shot.zoom === 1) {
       shot.frame = { x: 0, y: 0, zoom: element ? shot.zoom : 1 }
@@ -118,6 +139,7 @@ function frame() {
 }
 
 function cameraAt(ms) {
+  const { shots } = planned
   let index = 0
   while (index + 1 < shots.length && shots[index + 1].at <= ms) index++
   const to = shots[index].frame
@@ -137,7 +159,11 @@ function show(ms) {
   // The comment script draws the video's drawings as of this moment.
   window.postMessage({ cool: 'video', type: 'now', ms: Math.round(now) }, location.origin)
   controls.draw()
+  for (const watcher of watchers) watcher()
 }
+
+// Told after every moment shown.
+const watchers = new Set()
 
 // ---------------------------------------------------------------------------------------------------------------
 // The clock.
@@ -331,17 +357,13 @@ const controls = (() => {
 // Start: read the video, hold the page's own animations, hand the drawings over, show the first moment.
 
 async function start() {
-  const video = await fetch('video.json', { cache: 'no-cache' }).then((response) => response.json())
+  const file = await fetch('video.json', { cache: 'no-cache' }).then((response) => response.json())
   await document.fonts.ready
-  const planned = plan(video)
-  shots = planned.shots
   // The page's own motion: every CSS animation and Web Animation on the stage, from now on moved only by the clock.
   animations = document.getAnimations().filter((animation) => animation.effect && stage.contains(animation.effect.target))
   for (const animation of animations) animation.pause()
-  const animated = animations.reduce((end, animation) => Math.max(end, animation.effect.getComputedTiming().endTime || 0), 0)
-  duration = typeof video.duration === 'number' ? video.duration * 1000 : Math.max(planned.end + TAIL_MS, animated)
   fit()
-  frame()
+  load(file)
   const missing = unmatched(video)
   if (missing.length) console.warn('video.json: each el must match exactly one element; these do not:', missing.join(', '))
   window.addEventListener('resize', () => {
@@ -349,7 +371,6 @@ async function start() {
     frame()
     show(now)
   })
-  window.postMessage({ cool: 'video', type: 'ink', drawings: planned.drawings }, location.origin)
   // A link may start at a moment: #t=22.5. In the hash, not the query, so it never makes the page a different page for
   // its comments.
   const linked = () => Number(new URLSearchParams(location.hash.slice(1)).get('t'))
@@ -367,4 +388,45 @@ async function start() {
   window.__video = { duration, seek: show, unmatched: missing }
 }
 
-start()
+// makeRoom keeps px free under the stage, which moves over as it goes.
+function makeRoom(px) {
+  const from = room
+  const began = performance.now()
+  const move = (stamp) => {
+    const part = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : clamp((stamp - began) / 250, 0, 1)
+    room = from + (px - from) * (1 - Math.pow(1 - part, 3))
+    fit()
+    show(now)
+    if (part < 1) roomFrame = requestAnimationFrame(move)
+  }
+  cancelAnimationFrame(roomFrame)
+  roomFrame = requestAnimationFrame(move)
+}
+let roomFrame = 0
+
+export const player = {
+  ready: start(),
+  get video() {
+    return video
+  },
+  // When each step of video.json starts, and its camera move and drawing, in milliseconds.
+  get steps() {
+    return planned.steps
+  },
+  get duration() {
+    return duration
+  },
+  get now() {
+    return now
+  },
+  load(next) {
+    load(next)
+    show(now)
+  },
+  seek(ms) {
+    pause()
+    show(ms)
+  },
+  watch: (watcher) => watchers.add(watcher),
+  makeRoom
+}

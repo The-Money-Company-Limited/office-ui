@@ -15,6 +15,8 @@ words beside what you point at: put the sentences on the page, and keep handwrit
 | `video.json` | What to draw, and where the camera goes, in order | Yes |
 | `player.js` | The clock, the camera and the controls | Only to change how the player works |
 | `player.css` | How the player looks | Only to change how the player looks |
+| `editor.js`, `editor.css` | The timeline: the Edit button, for people who may edit the site | Only to change how editing works |
+| `save.js` | Publishes what they change | No |
 | `artifact.json` | Declares the site a video | No |
 | `export.mjs` | Films the video into an MP4, on a computer with a VM | No |
 
@@ -46,6 +48,17 @@ words beside what you point at: put the sentences on the page, and keep handwrit
 How long it runs: a camera move takes 1.2 s; a drawing about 1.9 s for the pen to come and go, plus about 0.9 s a shape
 and 0.4 s plus 0.16 s a letter for written words; steps are 0.7 s apart, and the video ends 1.5 s after its last step.
 A zoom of 2 shows a quarter of the stage around its element, stopping at the stage's edges.
+
+## Editing on the page
+
+Someone who may edit the site has an Edit button in the controls. It opens the timeline: a block for each camera move and
+drawing, over the seconds of the video. They drag a block to move its step, delete it, or undo, and each change is saved
+to `video.json` as a new release. A step they move gets an `at`; the steps after it without one follow it.
+
+So the site's `video.json` may be newer than yours. Before you change the video, fetch it again
+(`cool files read <site> video.json > video.json`), or publishing your copy undoes what they did.
+
+What moves on the page itself is in `index.html`, not on the timeline: those times are changed there.
 
 ## Motion in the page
 

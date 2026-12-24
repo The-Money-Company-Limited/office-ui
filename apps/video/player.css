@@ -76,12 +76,13 @@ body {
   bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   width: min(720px, calc(100vw - 32px));
-  height: 48px;
   padding: 0 8px;
   box-sizing: border-box;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  grid-auto-rows: 48px;
   align-items: center;
-  gap: 10px;
+  gap: 0 10px;
   border-radius: 16px;
   background: var(--glass);
   box-shadow: 0 0 0 1px var(--glass-line), 0 12px 40px rgba(0, 0, 0, 0.35);
@@ -99,7 +100,6 @@ body {
   place-items: center;
   width: 36px;
   height: 36px;
-  flex: none;
   border: 0;
   border-radius: 10px;
   padding: 0;
@@ -119,14 +119,12 @@ body {
 }
 
 .controls [data-time] {
-  flex: none;
   min-width: 84px;
   color: var(--muted-on-glass);
 }
 
 .controls [data-rail] {
   position: relative;
-  flex: 1;
   height: 36px;
   cursor: pointer;
   touch-action: none;
@@ -202,7 +200,7 @@ body.is-resting {
 
 @media (max-width: 520px) {
   .controls {
-    gap: 4px;
+    gap: 0 4px;
   }
   .controls [data-time] {
     min-width: 0;
