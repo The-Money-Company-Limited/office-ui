@@ -76,6 +76,7 @@ function change(video, index, from = stage.video) {
 }
 
 function undo(from = past, to = future) {
+  sentence.blur()
   if (!from.length || ended) return
   to.push(stage.video)
   const video = from.pop()
@@ -93,18 +94,16 @@ function remove(index) {
   change({ ...stage.video, steps: steps().toSpliced(index, 1) }, index)
 }
 
-// The sentence. A visit to it is one change to undo.
+// The sentence. A visit to it is one change to undo, from its first letter.
 let before = null
 sentence.addEventListener('focus', () => (before = stage.video))
-sentence.addEventListener('blur', () => {
-  if (before && before !== stage.video) {
+sentence.addEventListener('blur', draw)
+sentence.addEventListener('input', () => {
+  if (before) {
     past.push(before)
     future.length = 0
+    before = null
   }
-  before = null
-  draw()
-})
-sentence.addEventListener('input', () => {
   const say = sentence.textContent.replace(/\s+/g, ' ').trim()
   const index = player.index
   const video = withStep(index, { say: say || undefined })
