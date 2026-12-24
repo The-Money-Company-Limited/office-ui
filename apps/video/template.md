@@ -45,7 +45,7 @@ A step is one sentence and what is seen with it. All of its fields can be left o
 ## index.html
 
 Each `<section>` in `<main>` is a scene, 1280 by 720. Plain HTML already looks right on it: `h1`, `h2`, `p`, lists,
-`table`, `img`, and `pre`, where `<ins>` and `<del>` are the lines of a change. `player/look.css` has four more:
+`table`, `img`, and `pre`, where `<ins>` and `<del>` are the lines of a change. `player/look.css` has five more:
 
 | Block | How to write it |
 | --- | --- |
@@ -53,6 +53,10 @@ Each `<section>` in `<main>` is a scene, 1280 by 720. Plain HTML already looks r
 | Bars, or a trace | `<ol class="bars" style="--of: 840"><li style="--from: 200; --is: 60">Read the cart <b>60 ms</b></li></ol>` |
 | A terminal | `<pre class="terminal">$ npm test` |
 | An app in its window | `<figure class="window"><figcaption>shop.example/cart</figcaption><img src="cart.png" alt=""></figure>` |
+| A screenshot with places on it | `<section class="shot"><img src="cart.png" alt=""><i id="pay" style="left: 62%; top: 80%; width: 14%; height: 6%"></i></section>` |
+
+A screenshot has nothing in it to point at, so mark the places: `look` and `marks` then take `#pay`. As a `<section>` it
+fills the picture; inside a `.window`, use a `<div class="shot">`.
 
 Give what you point at an `id`. Your own styles go in a `<style>` after the stylesheets; the colours are variables on
 `main` (`--accent`, `--good`, `--bad`, `--paper`, `--text`).

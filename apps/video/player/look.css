@@ -1,5 +1,6 @@
 /* The look of what is on the stage. Plain HTML in a <section> already looks right: a heading, a sentence, code with
-   <del> and <ins> lines, a table. A few blocks do what plain HTML has no word for: .big, .bars, .window and .terminal.
+   <del> and <ins> lines, a table. A few blocks do what plain HTML has no word for: .big, .bars, .terminal,
+   .window and .shot.
    Everything is sized for a video, where 23px is small. Your own styles go in index.html, after this. */
 
 main {
@@ -195,4 +196,23 @@ main :where(.window > figcaption) {
   background: radial-gradient(circle at 26px 50%, #d9dce2 6px, transparent 6.5px), radial-gradient(circle at 48px 50%, #d9dce2 6px, transparent 6.5px), radial-gradient(circle at 70px 50%, #d9dce2 6px, transparent 6.5px), var(--panel);
   color: var(--soft);
   font-size: 19px;
+}
+
+/* A screenshot, and the places on it that the camera and the pen go to: an <i> with an id for each, in percent of the
+   picture. As a scene, <section class="shot">, it fills the stage. */
+main :where(.shot) {
+  position: relative;
+}
+main :where(.shot > img) {
+  width: 100%;
+}
+main :where(.shot > i) {
+  position: absolute;
+}
+main > section.shot {
+  padding: 0;
+}
+main > section.shot > img {
+  height: 100%;
+  object-fit: cover;
 }
