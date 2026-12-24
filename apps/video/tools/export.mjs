@@ -28,6 +28,7 @@ if (!chrome) {
 
 const film = await openFilm(resolve(folder), chrome, SCALE)
 try {
+  await film.start()
   if (!film.drawings) throw new Error('video.cool.computer did not answer, so the drawings cannot be filmed. Run this again.')
   const { duration, problems } = await film.run(() => ({ duration: window.__video.duration, problems: window.__video.problems() }))
   for (const problem of problems) console.warn(problem)

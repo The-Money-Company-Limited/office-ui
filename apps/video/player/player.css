@@ -347,6 +347,13 @@ main {
 .is-film :is(.controls, .start, .answer) {
   display: none;
 }
+.is-film .said {
+  padding-inline: 40px;
+  font-size: 27px;
+}
+.is-film #say {
+  max-width: none;
+}
 
 /* A low window, a phone on its side: one line for the sentence, and the picture gets the rest. */
 @media (max-height: 520px) {

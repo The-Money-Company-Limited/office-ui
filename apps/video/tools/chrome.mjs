@@ -50,6 +50,7 @@ export async function openPage(chrome, { width, height, scale = 1 }) {
 
   let id = 0
   const waiting = new Map()
+  const errors = [] // what went wrong on the page: a script that threw, a file that is not there
   const fail = (error) => {
     for (const { reject } of waiting.values()) reject(error)
     waiting.clear()
@@ -59,6 +60,8 @@ export async function openPage(chrome, { width, height, scale = 1 }) {
     const messages = (rest + chunk).split('\0')
     rest = messages.pop()
     for (const message of messages.map((each) => JSON.parse(each))) {
+      if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text)
+      if (message.method === 'Log.entryAdded' && message.params.entry.source === 'network' && message.params.entry.level === 'error') errors.push(`${message.params.entry.url}: ${message.params.entry.text}`)
       const call = waiting.get(message.id)
       waiting.delete(message.id)
       if (message.error) call?.reject(new Error(message.error.message))
@@ -76,7 +79,7 @@ export async function openPage(chrome, { width, height, scale = 1 }) {
   const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true })
   const send = (method, params) => call(method, params, sessionId)
   const size = (width, height, scale) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false })
-  await size(width, height, scale)
+  await Promise.all([size(width, height, scale), send('Runtime.enable'), send('Log.enable')])
 
   // run evaluates a function in the page.
   async function run(work, ...args) {
@@ -85,7 +88,7 @@ export async function openPage(chrome, { width, height, scale = 1 }) {
     return result.value
   }
   return {
-    size, run,
+    size, run, errors,
     go: (url) => send('Page.navigate', { url }),
     until: async (test, message, ms = 20000) => {
       for (const end = Date.now() + ms; ; await new Promise((resolve) => setTimeout(resolve, 50))) {

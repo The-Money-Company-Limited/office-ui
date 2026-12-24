@@ -89,7 +89,8 @@ Cool Computers VM (Pro plan), not on the user's computer. Make one for this once
 
 ```
 cool create video-render --visibility private
-cool exec video-render 'sudo apt-get update && sudo apt-get install -y ffmpeg libnss3 libatk-bridge2.0-0t64 libcups2t64 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 && npx -y @puppeteer/browsers install chrome-headless-shell@stable --path ~/.cache/puppeteer'
+cool exec video-render 'sudo apt-get update && sudo apt-get install -y ffmpeg unzip libnss3 libatk-bridge2.0-0t64 libcups2t64 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0'
+cool exec video-render 'V=$(curl -fsSL https://googlechromelabs.github.io/chrome-for-testing/LATEST_RELEASE_STABLE) && curl -fsSL -o /tmp/chrome.zip https://storage.googleapis.com/chrome-for-testing-public/$V/linux64/chrome-headless-shell-linux64.zip && unzip -qo /tmp/chrome.zip -d ~/.cache/puppeteer'
 ```
 
 Then for each video:

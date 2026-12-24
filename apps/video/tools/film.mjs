@@ -1,6 +1,7 @@
 // The video as a film: its page on this computer, without the controls, at any moment. For check.mjs and export.mjs.
 
 import { execFile } from 'node:child_process'
+import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { extname, resolve, sep } from 'node:path'
@@ -39,34 +40,37 @@ async function serve(folder) {
       response.writeHead(404).end()
     }
   })
-  await new Promise((ready) => server.listen(0, '127.0.0.1', ready))
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
   return { url: `http://127.0.0.1:${server.address().port}/`, drawings: script !== null, close: () => server.close() }
 }
 
 export const SIZE = { width: 1280, height: 720 }
 
+// openFilm opens the page, and start waits for the video on it.
 export async function openFilm(folder, chrome, scale) {
   const site = await serve(folder)
-  const page = await openPage(chrome, { ...SIZE, scale })
-  const close = async () => {
-    await page.close()
+  const page = await openPage(chrome, { ...SIZE, scale }).catch((error) => {
     site.close()
-  }
-  try {
-    await page.go(site.url)
-    await page.until(() => Boolean(window.__video), 'the video did not start: is player/player.js on the page, and video.json beside it?')
-    await page.run(() => {
-      document.body.classList.add('is-film')
-      window.dispatchEvent(new Event('resize'))
-    })
-  } catch (error) {
-    await close()
     throw error
-  }
+  })
   return {
-    run: page.run, size: page.size, close,
-    sheet: page.shot,
+    run: page.run, size: page.size, sheet: page.shot,
     drawings: site.drawings,
+    // What went wrong on the page, with its files named as they are in the folder.
+    errors: () => [...new Set(page.errors)].filter((error) => !error.includes('/favicon.ico')).map((error) => error.replaceAll(site.url, '')),
+    close: async () => {
+      await page.close()
+      site.close()
+    },
+    start: async () => {
+      await page.go(site.url)
+      await page.until(() => Boolean(window.__video), 'The video did not start.', 10000)
+      await page.run(() => {
+        document.body.classList.add('is-film')
+        window.dispatchEvent(new Event('resize'))
+      })
+    },
     // shot is the film at a moment, once the comment script has drawn it.
     shot: async (ms) => {
       await page.run((at) => new Promise((resolve) => {
