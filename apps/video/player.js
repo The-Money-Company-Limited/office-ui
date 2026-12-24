@@ -95,11 +95,12 @@ let animations = []
 let now = 0
 
 // The stage is drawn at its own size (1280 by 720) and scaled to fit the window above the controls, which never cover
-// it. In full screen, and when there are no controls (an export films the picture alone), it fills the window.
+// it. Watched in full screen, and when there are no controls (an export films the picture alone), it fills the window.
 function fit() {
   const bar = document.querySelector('.controls')
-  const bare = Boolean(document.fullscreenElement) || !bar.offsetHeight
-  document.body.classList.toggle('is-bare', bare)
+  const { classList } = document.body
+  const bare = (Boolean(document.fullscreenElement) && !classList.contains('is-editing')) || !bar.offsetHeight
+  classList.toggle('is-bare', bare)
   const side = bare || window.innerWidth < 760 ? 0 : 24
   const top = bare ? 0 : 16
   const width = window.innerWidth - side * 2

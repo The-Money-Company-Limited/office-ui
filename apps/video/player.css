@@ -95,9 +95,20 @@ body {
   -webkit-user-select: none;
   transition: opacity 300ms var(--ease);
 }
+/* Full screen: the controls lie over the video, on a shade deep enough for the rail to show on a white one. */
 .is-bare .controls {
   color-scheme: dark;
-  background: linear-gradient(transparent, oklch(0 0 0 / 0.6));
+}
+.is-bare .controls::before {
+  content: '';
+  position: absolute;
+  inset: -56px 0 0;
+  z-index: -1;
+  background: linear-gradient(transparent, oklch(0 0 0 / 0.55) 56px, oklch(0 0 0 / 0.8));
+  pointer-events: none;
+}
+.is-bare .controls [data-film] {
+  background: oklch(1 0 0 / 0.3);
 }
 
 .line {
