@@ -159,7 +159,9 @@
 .is-editing .controls .tool {
   display: grid;
 }
-.is-editing .note {
+/* Outside editing only what stopped it is told: it has the Reload button. */
+.is-editing .note,
+.note:has(button) {
   display: flex;
 }
 .is-editing .controls .tool:disabled {

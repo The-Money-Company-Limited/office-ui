@@ -37,6 +37,7 @@ removeButton.classList.add('tool')
 let isOpen = false
 let ended = false
 let strips = [] // the pictures of each step, in the order of the steps
+let source = null // video.json as the release this page came from holds it, on its way
 let createStrip = null
 const past = []
 const future = []
@@ -239,8 +240,7 @@ document.addEventListener('keydown', (event) => {
 async function open() {
   if (!createStrip) {
     try {
-      // Edit what the release this page came from holds, not what is live by now.
-      const video = JSON.parse(await saver.read())
+      const video = JSON.parse(await source)
       player.load({ ...video, steps: list(video.steps) }, player.index)
     } catch (error) {
       console.error(error)
@@ -288,6 +288,9 @@ const saver = createSaver({
   onStatus: say,
   onAccess(canSave) {
     if (canSave && !editButton.isConnected) {
+      // Read now, not when Edit is pressed: a private site lets a page read for a few minutes, and a page stays open longer.
+      source = saver.read()
+      source.catch(() => {}) // told when Edit is pressed
       controls.time.after(note)
       right.append(undoButton, removeButton, editButton)
       if (player.wasEditing) open()
