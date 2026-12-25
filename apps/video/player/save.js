@@ -74,6 +74,8 @@ export function createSaver({ path, onAccess, onStatus, onChanged }) {
       }
     } else if (message.type === 'changed' && message.version !== version && !sent && waiting === null) {
       onChanged()
+    } else if (message.type === 'reload_now' && !sent && waiting === null) {
+      location.reload()
     }
   })
   window.addEventListener('beforeunload', (event) => {
@@ -94,7 +96,7 @@ export function createSaver({ path, onAccess, onStatus, onChanged }) {
       if (!response.ok) throw new Error(`${path} answered ${response.status}`)
       return response.text()
     },
-    // The page loads again as soon as no comment being written on it would be lost.
+    // The page loads again as soon as no comment being written on it would be lost, unless it has been changed by then.
     reload: () => send({ type: 'reload' })
   }
 }

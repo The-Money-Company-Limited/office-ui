@@ -33,6 +33,7 @@ let now = 0
 let playing = false
 let last = 0
 let stop = null // a single step, or a part that was picked, plays until here
+let asking = null // the step whose question is there to answer
 let wasEditing = false // before the page loaded again
 let rested = null // what waits for the video to rest
 
@@ -47,7 +48,17 @@ function show(ms) {
   stage.hold(now)
   words.hold(steps()[current()], now)
   say('now', { ms: Math.round(now) })
+  ask()
   controls.draw()
+}
+
+// ask tells the comment script which step asks the viewer something, while all of its question is there. The Comment bar
+// then offers Answer, and the answer is a comment on that step, so it reaches the agent that asked.
+function ask() {
+  const step = words.asks ? steps()[current()] : null
+  if (step === asking) return
+  asking = step
+  say('question', { ms: step?.at, until: step?.until })
 }
 
 function tick(stamp) {
@@ -125,13 +136,6 @@ function go({ ms, until }) {
   else seek(Math.min(settled(stage.stepAt(ms + NEAR_MS)), until - 1))
 }
 
-// answer opens a comment on the step that asks. The comment script opens it, on the step's part of the timeline.
-function answer() {
-  const { at, until } = steps()[current()]
-  seek(settled(current()))
-  say('comment', { ms: at, until })
-}
-
 // A link may be about a moment, #t=22, or a part, #t=12.4,19: in the hash, so that it stays the same page for its
 // comments.
 function address() {
@@ -206,7 +210,7 @@ async function start() {
   if (!list(video.steps).length) throw new Error(wrong[0])
   await document.fonts.ready
   stage = createStage(main)
-  words = createWords({ answer })
+  words = createWords()
   const playback = {
     get playing() { return playing },
     get now() { return now },
@@ -252,11 +256,7 @@ async function start() {
     const message = event.data
     if (event.source !== window || event.origin !== location.origin || message?.cool !== 'video') return
     if (message.type === 'go' && typeof message.ms === 'number') go(message)
-    else if (message.type === 'comments' && Array.isArray(message.moments)) {
-      controls.mark(message)
-      words.listen(message.open === true)
-      show(now)
-    }
+    else if (message.type === 'comments' && Array.isArray(message.moments)) controls.mark(message)
   })
   // For tools/, which look at the video and film it: show a moment, and say what is wrong.
   window.__video = {

@@ -1,22 +1,17 @@
 // The sentence under the picture: what the video says, in place of a voice. It arrives a word at a time, as someone
-// says it, and stays until the next. One that asks something can be answered: the answer is a comment on its step, so
-// it reaches the agent that asked.
+// says it, and stays until the next. One that asks something, once all of it is there, is a question to answer
+// (player.js).
 
 import { list, said } from './plan.js'
 
-export function createWords({ answer }) {
+export function createWords() {
   const element = document.createElement('div')
   element.className = 'said'
   const sentence = element.appendChild(document.createElement('p'))
   sentence.id = 'say'
   sentence.setAttribute('aria-live', 'polite')
-  const button = element.appendChild(document.createElement('button'))
-  button.type = 'button'
-  button.className = 'answer'
-  button.textContent = 'Answer'
-  button.addEventListener('click', answer)
   let whole = false // being edited: the sentence is one piece of text, and all there
-  let heard = false // the page takes comments
+  let asks = false // all of a question is there
   let showing = null // the step whose words are in the element
   let spans = []
 
@@ -44,9 +39,8 @@ export function createWords({ answer }) {
     sentence,
     written,
     fit,
-    // The page takes comments, or no longer does.
-    listen(on) {
-      heard = on
+    get asks() {
+      return asks
     },
     // The editor takes the sentence as one piece of text.
     edit(on) {
@@ -63,10 +57,10 @@ export function createWords({ answer }) {
         if (document.activeElement === sentence && written() === (timing?.step.say || '')) showing = timing.step
         else write(timing?.step)
       }
+      asks = false
       if (!timing) return
       const part = said(timing, spans.length, ms)
-      button.hidden = !heard || whole || !/\?\s*$/.test(timing.step.say || '')
-      button.classList.toggle('is-shown', part(spans.length - 1) === 1)
+      asks = !whole && /\?\s*$/.test(timing.step.say || '') && part(spans.length - 1) === 1
       spans.forEach((span, index) => {
         const there = part(index)
         span.style.opacity = there === 1 ? '' : there.toFixed(3)
