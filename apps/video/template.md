@@ -81,8 +81,9 @@ People play it, step through it with the arrows, and comment. They drag along th
 to play it, link to it or comment on it. A comment on the timeline is about a step or such a part: `anchor.said` is what
 the video says where it begins, so look for that sentence in `video.json`; `tools/check.mjs` prints when each step begins,
 for a part that goes on over the next ones. Change it, put back only what you changed (`cool files write <site> video.json
---input video.json`), and resolve the comment. The page they have open loads the new version when it rests, and the steps
-you changed light up.
+--input video.json`; when a scene changed too, copy both files to a folder of their own and `cool files upload <site>
+./changed/ /home/runtime/app`, so they go live together), and resolve the comment. The page they have open loads the new
+version when it rests, and the steps you changed light up.
 
 Whoever may edit the site also has an Edit button: they rewrite a sentence, move a step, make it longer or delete it, and
 each change is published. So fetch `video.json` again before you change it (`cool files read <site> video.json --output
