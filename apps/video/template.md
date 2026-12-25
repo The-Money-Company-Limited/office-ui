@@ -80,11 +80,13 @@ Look at the picture before you publish. It needs Node and a Chrome on this compu
 People play it, step through it with the arrows, and comment. They drag along the timeline to pick a part of any length,
 to play it, link to it or comment on it. A comment on the timeline is about a step or such a part: `anchor.said` is what
 the video says where it begins, so look for that sentence in `video.json`; `tools/check.mjs` prints when each step begins,
-for a part that goes on over the next ones. Change it, publish, resolve the comment. The page they have open loads the new version when it rests, and the steps you changed light up.
+for a part that goes on over the next ones. Change it, put back only what you changed (`cool files write <site> video.json
+--input video.json`), and resolve the comment. The page they have open loads the new version when it rests, and the steps
+you changed light up.
 
 Whoever may edit the site also has an Edit button: they rewrite a sentence, move a step, make it longer or delete it, and
 each change is published. So fetch `video.json` again before you change it (`cool files read <site> video.json --output
-video.json`), and read it once more just before you publish: when it is no longer the one you started from, make your
+video.json`), and read it once more just before you put it back: when it is no longer the one you started from, make your
 change in the newer one, or your copy undoes theirs.
 
 A link can start at a moment, `https://<site>.cool.computer/#t=22`, or be about a part, in seconds: `#t=12.5,19`. It opens
