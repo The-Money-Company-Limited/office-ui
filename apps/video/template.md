@@ -83,8 +83,9 @@ the video says where it begins, so look for that sentence in `video.json`; `tool
 for a part that goes on over the next ones. Change it, publish, resolve the comment. The page they have open loads the new version when it rests, and the steps you changed light up.
 
 Whoever may edit the site also has an Edit button: they rewrite a sentence, move a step, make it longer or delete it, and
-each change is published. So fetch `video.json` again before you change it (`cool files read <site> video.json`), or your
-copy undoes theirs.
+each change is published. So fetch `video.json` again before you change it (`cool files read <site> video.json --output
+video.json`), and read it once more just before you publish: when it is no longer the one you started from, make your
+change in the newer one, or your copy undoes theirs.
 
 A link can start at a moment, `https://<site>.cool.computer/#t=22`, or be about a part, in seconds: `#t=12.5,19`. It opens
 on that part, and Play plays only that.
