@@ -41,7 +41,7 @@ export function plan(video, page = () => ({})) {
     const close = camera ? settled + CAMERA_MS : settled
     const pen = marks.length ? { at: at + Math.max(shown, close) + 150, length: penMs(marks) } : null
     const own = Math.max(readMs(step.say), pen ? pen.at - at + pen.length + 300 : 0, motion ? settled + motion + REST_MS : 0, Math.max(shown, close) + REST_MS, SHORTEST_MS)
-    const length = Math.round(typeof step.seconds === 'number' ? step.seconds * 1000 : own)
+    const length = Math.round(step.seconds > 0 ? step.seconds * 1000 : own)
     const timing = { index, step, at, until: at + length, appears: at + (scene ? SCENE_MS / 2 : 0), camera: at + (scene ? SCENE_MS : 0), pen }
     at += length
     return timing
@@ -63,10 +63,12 @@ export function faults(video) {
   if (!Array.isArray(video.steps) || !video.steps.length) return ['video.json has no steps. Give it "steps": [{ "say": "…" }].']
   return video.steps.flatMap((step, index) => {
     const name = `Step ${index + 1}`
+    if (typeof step !== 'object' || step === null) return [`${name} is ${JSON.stringify(step)}. Write it as { "say": "…" }.`]
     const unknown = Object.keys(step).filter((field) => !FIELDS.includes(field))
     return [
       ...unknown.map((field) => `${name} has "${field}", which a step does not take. It takes ${FIELDS.join(', ')} (template.md).`),
       ...(step.say && step.say.length > 140 ? [`${name} says ${step.say.length} letters. Say it in 140 or make it two steps.`] : []),
+      ...(step.seconds !== undefined && !(typeof step.seconds === 'number' && step.seconds > 0) ? [`${name} has "seconds": ${JSON.stringify(step.seconds)}. Give a number over 0, or leave it out.`] : []),
       ...list(step.marks).filter((mark) => !mark.el).map(() => `${name} has a mark without "el", the element it is drawn on.`)
     ]
   })

@@ -1,14 +1,14 @@
 // A part of the video, of any length, picked on the timeline the way words are picked in a text: press to go to a
-// moment, drag to pick from there to here, pull an end to change it, press elsewhere to let go of it. While a part is
-// picked, the buttons that are already there are about it: Play plays it, Copy link links to it, Comment comments on it.
+// moment, drag to pick from there to here, pull an end to change it, press elsewhere to let go of it. That is while the
+// video rests; while it plays, a drag looks through it, and it plays on from where it is let go. The buttons that are
+// already there are about the part that is picked: Play plays it, Copy link links to it, Comment comments on it.
 
 import { clock, isTyping, make } from './controls.js'
 
-const LEAST_MS = 500
+export const LEAST_MS = 500
 const STEP_MS = 500 // for Shift and an arrow
 const DRAG_PX = 5
 const NEAR_PX = 7
-const HEAD_PX = 10
 
 // changed is called when another part is picked, or none is any more.
 export function createPick(video, controls, changed) {
@@ -38,19 +38,16 @@ export function createPick(video, controls, changed) {
   // An end that comes near to where a step begins goes there, so whole steps are as easy to pick as anything between.
   function endAt(x) {
     const ms = momentAt(x)
-    const near = (NEAR_PX / timeline.offsetWidth) * video.duration
-    return [...video.steps.map(({ at }) => at), video.duration].find((edge) => Math.abs(edge - ms) < near) ?? Math.round(ms / 100) * 100
+    const far = (edge) => Math.abs(edge - ms)
+    const nearest = [...video.steps.map(({ at }) => at), video.duration].reduce((one, other) => (far(other) < far(one) ? other : one))
+    return far(nearest) < (NEAR_PX / timeline.offsetWidth) * video.duration ? nearest : Math.round(ms / 100) * 100
   }
 
-  // A press goes to its moment, and a drag picks from there. The playhead itself is dragged to look through the video,
-  // which plays on, when it was playing, once it is let go.
   timeline.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || event.defaultPrevented) return
     const from = event.clientX
-    const box = timeline.getBoundingClientRect()
     const wasPlaying = video.playing
     const end = ends.indexOf(event.target)
-    const onHead = end < 0 && Math.abs(box.left + (place(video.now) / 100) * box.width - from) < HEAD_PX
     let picking = end >= 0
     if (picking) fixed = end === 0 ? part.until : part.at
     else {
@@ -60,7 +57,7 @@ export function createPick(video, controls, changed) {
     timeline.setPointerCapture(event.pointerId)
 
     const move = ({ clientX: x }) => {
-      if (onHead) return video.seek(momentAt(x))
+      if (wasPlaying && !picking) return video.seek(momentAt(x))
       if (!picking && Math.abs(x - from) < DRAG_PX) return
       picking = true
       document.body.classList.add('is-picking')

@@ -14,7 +14,7 @@
 // it shows. No build step: edit and publish.
 
 import { createControls } from './controls.js'
-import { createPick } from './pick.js'
+import { LEAST_MS, createPick } from './pick.js'
 import { faults, list } from './plan.js'
 import { createStage } from './stage.js'
 import { createWords } from './words.js'
@@ -143,7 +143,7 @@ function address() {
 
 function linked() {
   const [at, until] = (new URLSearchParams(location.hash.slice(1)).get('t') || '0').split(',').map((seconds) => clamp(Number(seconds) * 1000 || 0, 0, duration()))
-  return until > at ? { at, until } : { at }
+  return until - at >= LEAST_MS ? { at, until } : { at }
 }
 
 function follow({ at, until }) {
@@ -176,6 +176,7 @@ function load(video) {
 // fit makes the stage as large as the window lets it be above its sentence and the controls.
 function fit() {
   const { element } = stage
+  words.fit()
   const narrow = window.innerWidth < 760 && window.innerHeight > 520 // as in player.css
   const side = narrow ? 0 : 24
   const top = narrow ? 0 : 20
@@ -200,6 +201,9 @@ function refit() {
 async function start() {
   const main = document.querySelector('main')
   const video = await fetch('video.json', { cache: 'no-cache' }).then((response) => response.json())
+  const wrong = faults(video)
+  if (wrong.length) console.error(wrong.join('\n'))
+  if (!list(video.steps).length) throw new Error(wrong[0])
   await document.fonts.ready
   stage = createStage(main)
   words = createWords({ answer })
@@ -221,8 +225,6 @@ async function start() {
   })
   stage.element.after(controls.start, words.element, controls.element)
   pressable(stage.element)
-  const wrong = faults(video)
-  if (wrong.length) console.error(wrong.join('\n'))
   load(video)
   fit()
   stage.measure()
@@ -287,8 +289,19 @@ function takePlace() {
   return { editing: kept.editing, ms: kept.rests ? until - 1 : Math.min(at + kept.into, until - 1), changed: known.flatMap((step, at) => (kept.steps.includes(step) ? [] : [at])) }
 }
 
+// A page with no video to play says so, with the one thing that may help.
+function broken(error) {
+  const again = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Try again' })
+  again.addEventListener('click', () => location.reload())
+  const note = Object.assign(document.createElement('div'), { className: 'broken', textContent: "This video can't be opened." })
+  note.append(again)
+  document.body.replaceChildren(note)
+  document.body.classList.add('is-ready')
+  throw error
+}
+
 export const player = {
-  ready: start(),
+  ready: start().catch(broken),
   get stage() { return stage },
   get words() { return words },
   get controls() { return controls },

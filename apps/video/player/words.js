@@ -26,11 +26,20 @@ export function createWords({ answer }) {
     spans = whole ? [] : words.split(/(?<=\s)/).map((word) => Object.assign(document.createElement('span'), { textContent: word }))
     if (whole) sentence.textContent = words
     else sentence.replaceChildren(...spans)
+    fit()
+  }
+
+  // A sentence too long for its room is written smaller.
+  function fit() {
+    sentence.style.fontSize = ''
+    const share = element.clientHeight / sentence.offsetHeight
+    if (share < 1) sentence.style.fontSize = `${Math.max(0.6, share)}em`
   }
 
   return {
     element,
     sentence,
+    fit,
     // The page takes comments, or no longer does.
     listen(on) {
       heard = on
