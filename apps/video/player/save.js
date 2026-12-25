@@ -4,9 +4,9 @@
 //   const saver = createSaver({ path, onAccess, onStatus, onChanged })
 //   saver.save(text)
 //
-// onAccess(canSave) is told whether this person may save, whenever the answer changes. onStatus({ text, ended }) is
-// told what to show; once it has ended nothing more is saved until the page loads again. onChanged() is told that the
-// site was published by someone else while nothing here waits to be saved.
+// onAccess(canSave) is told whether this person may save, whenever the answer changes. onStatus({ text, unsaved }) is
+// told what to show; with `unsaved`, the contents that could not be saved, saving has ended until the page loads again.
+// onChanged() is told that the site was published by someone else while nothing here waits to be saved.
 
 const WAIT_MS = 800 // a run of changes is one save
 const RETRY_MS = 4000
@@ -39,12 +39,12 @@ export function createSaver({ path, onAccess, onStatus, onChanged }) {
 
   function end(text) {
     stopped = true
-    onStatus({ text, ended: true })
+    onStatus({ text: `${text} Your last change isn't saved.`, unsaved: waiting ?? sent.text })
   }
 
   function flush() {
     clearTimeout(timer)
-    if (stopped || !canSave || (!sent && waiting === null)) return
+    if (stopped || (!sent && waiting === null)) return
     // A save that failed on the way goes again under its own id, so it can never be published twice.
     sent ??= { id: crypto.randomUUID(), text: waiting }
     if (sent.text === waiting) waiting = null

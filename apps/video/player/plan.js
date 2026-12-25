@@ -28,7 +28,7 @@ export function penMs(marks) {
 
 const readMs = (say) => (say ? READ.base + READ.letter * say.length : 0)
 
-// plan answers the steps with their moments, in milliseconds. `page` says what only the page knows of a step: whether
+// plan answers the steps with their moments, in milliseconds, and how long each lasts by itself (`length`). `page` says what only the page knows of a step: whether
 // it changes the scene (`scene`), moves the camera (`camera`), makes something appear (`shows`, how many) and how long
 // the page's own animations in it run (`motion`).
 export function plan(video, page = () => ({})) {
@@ -42,7 +42,7 @@ export function plan(video, page = () => ({})) {
     const pen = marks.length ? { at: at + Math.max(shown, close) + 150, length: penMs(marks) } : null
     const own = Math.max(readMs(step.say), pen ? pen.at - at + pen.length + 300 : 0, motion ? settled + motion + REST_MS : 0, Math.max(shown, close) + REST_MS, SHORTEST_MS)
     const length = Math.round(step.seconds > 0 ? step.seconds * 1000 : own)
-    const timing = { index, step, at, until: at + length, appears: at + (scene ? SCENE_MS / 2 : 0), camera: at + (scene ? SCENE_MS : 0), pen }
+    const timing = { index, step, at, until: at + length, length, appears: at + (scene ? SCENE_MS / 2 : 0), camera: at + (scene ? SCENE_MS : 0), pen }
     at += length
     return timing
   })

@@ -96,7 +96,10 @@ function remove(index) {
 
 // The sentence. A visit to it is one change to undo, from its first letter.
 let before = null
-sentence.addEventListener('focus', () => (before = stage.video))
+sentence.addEventListener('focus', () => {
+  before = stage.video
+  player.seek(player.settled(player.index))
+})
 sentence.addEventListener('blur', draw)
 sentence.addEventListener('input', () => {
   if (before) {
@@ -104,9 +107,8 @@ sentence.addEventListener('input', () => {
     future.length = 0
     before = null
   }
-  const say = sentence.textContent.replace(/\s+/g, ' ').trim()
   const index = player.index
-  const video = withStep(index, { say: say || undefined })
+  const video = withStep(index, { say: words.written() || undefined })
   player.load(video, index)
   draw()
   saver.save(format(video))
@@ -134,7 +136,7 @@ timeline.addEventListener('pointerdown', (event) => {
   const index = partAt(event.target)
   if (index < 0) return
   event.preventDefault()
-  if (document.activeElement === sentence) sentence.blur()
+  timeline.focus({ preventScroll: true })
   player.seek(player.settled(index))
   if (ended) return
   timeline.setPointerCapture(event.pointerId)
@@ -155,11 +157,11 @@ function lengthen(index, from) {
   const video = stage.video
   const long = stage.timing.duration
   const pixel = long / timeline.clientWidth
-  const { at, until } = stage.timing.steps[index]
+  const { length } = stage.timing.steps[index]
   let latest = null
   return {
     move(x) {
-      const seconds = Math.max(LEAST_S, Math.round((until - at + (x - from) * pixel) / 100) / 10)
+      const seconds = Math.max(LEAST_S, Math.round((length + (x - from) * pixel) / 100) / 10)
       if (!latest && Math.abs(x - from) < 3) return
       latest = withStep(index, { seconds })
       player.load(latest, index)
@@ -225,7 +227,8 @@ function carry(index, from) {
 
 document.addEventListener('keydown', (event) => {
   if (!isOpen || ended || event.target.closest?.('input, textarea, [contenteditable]:focus')) return
-  if (event.key === 'Backspace' || event.key === 'Delete') remove(player.index)
+  // Only on the timeline: someone whose sentence lost the caret may still be writing.
+  if ((event.key === 'Backspace' || event.key === 'Delete') && event.target === timeline) remove(player.index)
   else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
     event.preventDefault()
     if (event.shiftKey) undo(future, past)
@@ -243,7 +246,7 @@ async function open() {
       player.load({ ...video, steps: list(video.steps) }, player.index)
     } catch (error) {
       console.error(error)
-      say({ text: "Couldn't open the video to edit.", ended: true })
+      stop("Couldn't open the video to edit.")
       return
     }
     createStrip = createFilm(stage)
@@ -270,21 +273,24 @@ editButton.addEventListener('click', () => {
 })
 window.addEventListener('resize', () => isOpen && draw())
 
-// say shows what saving says. When it has ended nothing more is changed, and the page can be loaded again.
-function say({ text, ended: over = false }) {
-  note.textContent = text
-  if (!over) return
+// stop ends the changes, and says why. The page can be loaded again, and what could not be saved kept as a file.
+function stop(text, unsaved) {
   ended = true
   sentence.removeAttribute('contenteditable')
   draw()
   const reload = make('button', { type: 'button', textContent: 'Reload' })
   reload.addEventListener('click', () => location.reload())
+  note.replaceChildren(make('span', { textContent: text }))
+  if (unsaved) note.append(make('a', { download: 'video.json', href: URL.createObjectURL(new Blob([unsaved], { type: 'application/json' })), textContent: 'Download a copy' }))
   note.append(reload)
 }
 
 const saver = createSaver({
   path: 'video.json',
-  onStatus: say,
+  onStatus({ text, unsaved }) {
+    if (unsaved) stop(text, unsaved)
+    else note.textContent = text
+  },
   onAccess(canSave) {
     if (canSave && !editButton.isConnected) {
       // Read now, not when Edit is pressed: a private site lets a page read for a few minutes, and a page stays open longer.

@@ -98,9 +98,11 @@ export async function openPage(chrome, { width, height, scale = 1 }) {
     },
     shot: async () => Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'),
     close: async () => {
-      const gone = new Promise((resolve) => browser.once('exit', resolve))
-      call('Browser.close').catch(() => {})
-      await gone
+      if (browser.exitCode === null && browser.signalCode === null) {
+        const gone = new Promise((resolve) => browser.once('exit', resolve))
+        call('Browser.close').catch(() => {})
+        await gone
+      }
       await rm(profile, { recursive: true, force: true, maxRetries: 5 }).catch(() => {})
     }
   }

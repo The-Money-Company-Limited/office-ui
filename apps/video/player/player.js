@@ -169,7 +169,7 @@ function load(video) {
   // A drawing goes with its step; the last step's stays, as the video rests on it.
   say('ink', { drawings: steps().filter(({ pen }) => pen).map(({ index, step, pen, until }) => ({ at: pen.at, ...(index < steps().length - 1 && { until }), by: video.by, marks: list(step.marks) })) })
   // Where the comment script lets people choose the part they comment on, and what is being said in each.
-  say('timeline', { el: '#timeline', words: '#say', ms: duration(), parts: steps().map(({ step, at, until }) => ({ at, until, says: step.say || '' })) })
+  say('timeline', { el: 'body > .controls #timeline', words: 'body > .said #say', ms: duration(), parts: steps().map(({ step, at, until }) => ({ at, until, says: step.say || '' })) })
   controls.load()
 }
 

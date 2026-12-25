@@ -58,8 +58,9 @@ Each `<section>` in `<main>` is a scene, 1280 by 720. Plain HTML already looks r
 A screenshot has nothing in it to point at, so mark the places: `look` and `marks` then take `#pay`. As a `<section>` it
 fills the picture; inside a `.window`, use a `<div class="shot">`.
 
-Give what you point at an `id`. Your own styles go in a `<style>` after the stylesheets; the colours are variables on
-`main` (`--accent`, `--good`, `--bad`, `--paper`, `--text`).
+Give what you point at an `id`. Your own styles go in a `<style>` after the stylesheets, each starting with `main`
+(`main .price { … }`), so they style the picture and not the player. The colours are variables on `main` (`--accent`,
+`--good`, `--bad`, `--paper`, `--text`).
 
 For motion, write an ordinary CSS animation, with no delay to place it in the video: it starts when what it is on
 appears. Anything moved by a script, a timer or the clock does not follow the player, and neither does a `<video>` or a
@@ -96,7 +97,7 @@ Cool Computers VM (Pro plan), not on the user's computer. Make one for this once
 ```
 cool create video-render --visibility private
 cool exec video-render 'sudo apt-get update && sudo apt-get install -y ffmpeg unzip libnss3 libatk-bridge2.0-0t64 libcups2t64 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0'
-cool exec video-render 'V=$(curl -fsSL https://googlechromelabs.github.io/chrome-for-testing/LATEST_RELEASE_STABLE) && curl -fsSL -o /tmp/chrome.zip https://storage.googleapis.com/chrome-for-testing-public/$V/linux64/chrome-headless-shell-linux64.zip && unzip -qo /tmp/chrome.zip -d ~/.cache/puppeteer'
+cool exec video-render 'V=$(curl -fsSL https://googlechromelabs.github.io/chrome-for-testing/LATEST_RELEASE_STABLE) && curl -fsSL -o /tmp/chrome.zip https://storage.googleapis.com/chrome-for-testing-public/$V/linux64/chrome-headless-shell-linux64.zip && mkdir -p ~/.cache/puppeteer && unzip -qo /tmp/chrome.zip -d ~/.cache/puppeteer'
 ```
 
 Then for each video:

@@ -29,6 +29,9 @@ export function createWords({ answer }) {
     fit()
   }
 
+  // written is what the sentence says now, as a step keeps it.
+  const written = () => sentence.textContent.replace(/\s+/g, ' ').trim()
+
   // A sentence too long for its room is written smaller.
   function fit() {
     sentence.style.fontSize = ''
@@ -39,6 +42,7 @@ export function createWords({ answer }) {
   return {
     element,
     sentence,
+    written,
     fit,
     // The page takes comments, or no longer does.
     listen(on) {
@@ -56,7 +60,7 @@ export function createWords({ answer }) {
     hold(timing, ms) {
       if (timing?.step !== showing) {
         // Someone writing in it has already written what the step now says.
-        if (document.activeElement === sentence && sentence.textContent.trim() === (timing?.step.say || '')) showing = timing.step
+        if (document.activeElement === sentence && written() === (timing?.step.say || '')) showing = timing.step
         else write(timing?.step)
       }
       if (!timing) return

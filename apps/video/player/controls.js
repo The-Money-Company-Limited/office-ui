@@ -111,7 +111,10 @@ export function createControls(video) {
     head.style.left = `${place(now)}%`
     timeline.setAttribute('aria-valuenow', String(Math.round(now / 1000)))
     timeline.setAttribute('aria-valuetext', `${clock(now)}. ${steps[index]?.step.say ?? ''}`)
-    if (playing || now !== coverAt) start.classList.add('is-gone')
+    if (playing || now !== coverAt) {
+      start.classList.add('is-gone')
+      start.inert = true
+    }
   }
 
   // Under the pointer: what is said there, or what the editor has to say. Nowhere (null) puts it away.
