@@ -1,0 +1,116 @@
+import { Vector3 } from '../vendor/display.mjs'
+
+const $ = id => document.getElementById(id)
+const volume = new Intl.NumberFormat('en', { maximumFractionDigits: 2 })
+export const mm = n => +n.toFixed(3) + ' mm'
+const size = b => ['x', 'y', 'z'].map(axis => +((b[axis + 'max'] - b[axis + 'min']).toFixed(2))).join(' × ') + ' mm'
+
+export function inspector(stage) {
+  let model, mode, selected, markers = [], measuring = false
+
+  function show(next, view) {
+    model = next
+    mode = view
+    const { parts, bounds, measurements, bed } = model
+    $('count').textContent = parts.length
+    if (!$('parts').childElementCount) {
+      for (const p of parts) {
+        const button = document.createElement('button')
+        button.innerHTML = '<i></i><span></span><small></small>'
+        button.onclick = () => {
+          measuring = false
+          select(p.id === selected ? undefined : { id: p.id })
+        }
+        $('parts').append(button)
+      }
+    }
+    for (const [i, p] of parts.entries()) {
+      const button = $('parts').children[i]
+      button.firstChild.style.backgroundColor = p.color
+      button.querySelector('span').textContent = p.name
+      button.lastChild.textContent = p.volume < 0.01 ? '<0.01' : volume.format(p.volume)
+      button.disabled = !p.mesh
+      button.title = p.mesh ? size(p.bounds) : 'Outside this section'
+    }
+    const rows = [['Overall', size(bounds)]]
+    if (view === 'print') {
+      rows.push(['Plate with margin', [bed.width + 8, bed.depth + 8].map(n => +n.toFixed(2)).join(' × ') + ' mm'])
+    } else {
+      for (const [label, value] of measurements) rows.push([label, mm(value)])
+    }
+    $('readings').replaceChildren()
+    for (const [label, number] of rows) {
+      const term = document.createElement('dt'), value = document.createElement('dd')
+      term.textContent = label
+      value.textContent = number
+      $('readings').append(term, value)
+    }
+    measuring = false
+    select({ id: selected })
+  }
+
+  function select(hit) {
+    const p = model.parts.find(p => p.id === hit?.id && p.mesh)
+    const point = p && hit.point
+    if (point && ['x', 'y', 'z'].some((axis, i) =>
+      point[i] < p.bounds[axis + 'min'] - 0.001 || point[i] > p.bounds[axis + 'max'] + 0.001)) {
+      return select()
+    }
+    selected = p?.id
+    let text = ''
+    if (measuring) {
+      selected = undefined
+      if (!point || markers.length === 2) markers = []
+      if (point) markers.push(hit)
+      text = markers.length ? 'Select a second point' : 'Select two points on the model'
+      if (markers.length === 2) {
+        const [a, b] = markers.map(stage.position)
+        const spacing = mode === 'print' ? '' : assembledSpacing(markers)
+        text = (spacing ? spacing + ' · ' : '') + 'Points ≈ ' + mm(a.distanceTo(b))
+      }
+    } else {
+      markers = point ? [hit] : []
+      if (p) {
+        const diameter = hit.surface?.diameter
+        text = p.name + ' · ' + (diameter ? '⌀ ' + mm(diameter) : size(p.bounds))
+      }
+    }
+    for (const [i, part] of model.parts.entries()) {
+      $('parts').children[i].setAttribute('aria-pressed', part.id === selected)
+    }
+    $('point').hidden = !text
+    $('point').textContent = text
+    $('tip').hidden = !!text || !$('travel').hidden
+    $('measure').setAttribute('aria-pressed', measuring)
+    $('model').classList.toggle('measuring', measuring)
+    stage?.highlight(selected, markers)
+    const stl = (selected && p) || (model.parts.length === 1 && model.parts[0])
+    $('stl').textContent = stl ? stl.name : 'Select a part'
+    $('stl').parentNode.disabled = !stl
+  }
+
+  $('measure').onclick = () => {
+    measuring = !measuring
+    select()
+  }
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && model && !document.querySelector('dialog[open], :popover-open')) {
+      measuring = false
+      select()
+    }
+  })
+  return {
+    show, select,
+    snapshot: () => ({ selected, point: selected ? markers[0]?.point : undefined }),
+  }
+}
+
+// CAD surfaces live in assembled coordinates, even when a part is shown lifted away.
+function assembledSpacing([{ surface: a }, { surface: b }]) {
+  if (!a?.direction || !b?.direction || a.type !== b.type) return ''
+  const axis = new Vector3().copy(a.direction)
+  if (axis.clone().cross(b.direction).length() > 1e-7) return ''
+  const delta = new Vector3().subVectors(a.origin, b.origin)
+  if (a.type === 'plane') return 'Assembled planes ' + mm(Math.abs(axis.dot(delta)))
+  return 'Assembled axes ' + mm(delta.cross(axis).length())
+}

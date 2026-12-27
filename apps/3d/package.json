@@ -1,0 +1,17 @@
+{
+  "name": "cool-3d",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "stage": "node stage.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.1",
+    "fflate": "0.8.4",
+    "miniflare": "5.20261217.1",
+    "occt-wasm": "5.29.0",
+    "playwright-core": "1.56.1",
+    "three": "0.188.0"
+  }
+}

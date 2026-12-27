@@ -1,0 +1,94 @@
+import { build, title } from '../model.mjs'
+import { shapes } from './shapes.mjs'
+import { validate } from './parameters.mjs'
+import { plate } from './plate.mjs'
+
+const colors = ['#bec8cc', '#ec652e', '#475564', '#e1ac4b', '#78aba6']
+
+export function assemble(k, values) {
+  validate(values)
+  k.releaseAll()
+  const parts = []
+  const measurements = []
+  const ids = new Set()
+  const name = String(title).trim()
+  if (!name) throw Error('Give the model a title.')
+
+  function part(id, handle, options = {}) {
+    if (typeof id !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(id) || ids.has(id)) {
+      throw Error('Each part needs a unique lower-case id. Check ' + id + '.')
+    }
+    ids.add(id)
+    const {
+      name = id[0].toUpperCase() + id.slice(1).replaceAll('-', ' '),
+      color = colors[parts.length % colors.length],
+      print = [0, 0, 0],
+      explode, slide,
+    } = options
+    if (!name || typeof name !== 'string' || !/^#[a-f\d]{6}$/i.test(color)) {
+      throw Error('Give ' + id + ' a name and a six-digit hex color.')
+    }
+    if (!vector(print) || (explode !== undefined && !vector(explode))) {
+      throw Error('Use three numbers for the print and explode vectors of ' + id + '.')
+    }
+
+    // A slide owns the translation. Both the solid and its drag preview use this vector.
+    if (slide !== undefined) {
+      if (!Array.isArray(slide) || !Object.hasOwn(values, slide[0]) || !vector(slide.slice(1))) {
+        throw Error('Use [parameter, dx, dy, dz] for the slide on ' + id + '.')
+      }
+      handle = k.translate(handle, ...slide.slice(1).map(v => v * values[slide[0]]))
+    }
+    const bodies = k.getSubShapes(handle, 'solid')
+    if (bodies.length !== 1 || !k.isValid(handle)) {
+      throw Error(name + ' must be one valid solid. Join connected shapes or declare separate parts.')
+    }
+    const shape = bodies[0]
+    const volume = k.getVolume(shape)
+    if (!(volume > 0) || !Number.isFinite(volume)) throw Error('Check the volume of ' + name + '.')
+    const bounds = k.getBoundingBox(shape)
+    const piece = { id, name, shape, volume, color, explode, print, bounds, slide }
+    for (const previous of parts) checkFit(k, previous, piece)
+    parts.push(piece)
+    return shape
+  }
+
+  function measure(label, mm) {
+    if (!label || typeof label !== 'string' || !Number.isFinite(mm)) {
+      throw Error('A measurement needs a label and a finite length in mm.')
+    }
+    measurements.push([label, mm])
+  }
+
+  build({ ...shapes(k), part, measure }, Object.freeze({ ...values }))
+  if (!parts.length) throw Error('Call part(id, shape) to include a solid in the assembly.')
+  const bounds = combinedBounds(parts.map(part => part.bounds))
+  const stride = bounds.zmax - bounds.zmin + 6
+  parts.forEach((p, i) => { p.explode ??= [0, 0, i * stride] })
+  return { title: name, parts, bounds, measurements, bed: plate(k, parts) }
+}
+
+function vector(values) {
+  return Array.isArray(values) && values.length === 3 && values.every(Number.isFinite)
+}
+
+function checkFit(k, a, b) {
+  // Shared edges and seated faces are expected. Only overlapping material is a clash.
+  if (['x', 'y', 'z'].some(axis =>
+    a.bounds[axis + 'max'] <= b.bounds[axis + 'min'] || b.bounds[axis + 'max'] <= a.bounds[axis + 'min'])) return
+  const intersection = k.common(a.shape, b.shape)
+  if (!k.subShapeCount(intersection, 'solid')) return
+  const overlap = k.getVolume(intersection)
+  if (!Number.isFinite(overlap) || Math.abs(overlap) > 1e-6) {
+    throw Error(a.name + ' and ' + b.name + ' overlap. Check the dimensions where they meet.')
+  }
+}
+
+function combinedBounds(boxes) {
+  const result = {}
+  for (const axis of ['x', 'y', 'z']) {
+    result[axis + 'min'] = Math.min(...boxes.map(b => b[axis + 'min']))
+    result[axis + 'max'] = Math.max(...boxes.map(b => b[axis + 'max']))
+  }
+  return result
+}

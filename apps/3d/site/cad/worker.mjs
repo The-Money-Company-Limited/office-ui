@@ -1,0 +1,34 @@
+import { kernelURL, loadKernel } from './kernel.mjs'
+import { assemble } from './assembly.mjs'
+import { preview } from './preview.mjs'
+import { exportFile } from './export.mjs'
+
+let kernel, key, model
+
+self.onmessage = async ({ data: { values, fraction, format } }) => {
+  try {
+    if (!kernel) {
+      const response = await fetch(kernelURL)
+      if (!response.ok) throw Error('Could not load the CAD engine. Check your connection.')
+      kernel = await loadKernel(await response.arrayBuffer())
+    }
+    const next = JSON.stringify(values)
+    if (next !== key) {
+      // A failed build releases the previous model's handles too.
+      key = undefined
+      model = assemble(kernel, values)
+      key = next
+    }
+    if (format) {
+      const bytes = exportFile(kernel, model, format)
+      self.postMessage({ result: bytes }, [bytes.buffer])
+    } else {
+      const result = preview(kernel, model, fraction)
+      const buffers = result.parts.flatMap(({ mesh }) => mesh
+        ? [mesh.positions.buffer, mesh.normals.buffer, mesh.indices.buffer] : [])
+      self.postMessage({ result }, buffers)
+    }
+  } catch (error) {
+    self.postMessage({ error: error.message || 'Could not build the solid. Check the dimensions.' })
+  }
+}

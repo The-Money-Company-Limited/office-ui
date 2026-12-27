@@ -1,0 +1,36 @@
+import { dimensions } from '../model.mjs'
+
+export const fields = Object.entries(dimensions).map(([key, spec]) => {
+  if (!/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/.test(key) || key in Object.prototype || key === 'prototype') {
+    throw Error('Choose a simple parameter name instead of ' + key + '.')
+  }
+  if (!Array.isArray(spec)) throw Error(key + ' needs [label, value, min, max, step].')
+  const [label, value, min, max, step] = spec
+  if (!label || typeof label !== 'string' || ![min, max, step, value].every(Number.isFinite)
+      || min >= max || value < min || value > max || step <= 0 || step > max - min) {
+    throw Error(key + ' needs a label, an initial value in range and a positive step.')
+  }
+  if (!onStep(value, min, step) || !onStep(max, min, step)) {
+    throw Error('Choose a step for ' + label + ' that reaches both its default and maximum from the minimum.')
+  }
+  return { key, label, value, min, max, step }
+})
+if (fields.length > 24) throw Error('Choose up to 24 dimensions to edit.')
+function onStep(n, min, step) {
+  const ticks = (n - min) / step
+  return Math.abs(ticks - Math.round(ticks)) < 1e-7
+}
+
+export const defaults = Object.fromEntries(fields.map(d => [d.key, d.value]))
+
+export function validate(values) {
+  if (!values || Array.isArray(values) || typeof values !== 'object' || Object.keys(values).length !== fields.length) {
+    throw Error('Use exactly the dimensions in this model.')
+  }
+  for (const { key, label, min, max, step } of fields) {
+    const n = values[key]
+    if (!Number.isFinite(n) || n < min || n > max || !onStep(n, min, step)) {
+      throw Error(label + ' must be between ' + min + ' and ' + max + ' mm in steps of ' + step + ' mm.')
+    }
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "functions": "api/views.js",
+  "objects": ["Design"]
+}
