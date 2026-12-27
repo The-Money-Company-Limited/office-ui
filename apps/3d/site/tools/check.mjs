@@ -41,8 +41,11 @@ try {
   const size = ['x', 'y', 'z'].map(a => mm(bounds[a + 'max'] - bounds[a + 'min']))
   console.log(model.title, size.join(' × ') + ' mm', defaults)
   for (const p of parts) {
-    const support = p.supports === 'auto' ? ' · 3MF requests auto supports in PrusaSlicer' : ''
-    console.log(' ', p.id, mm(p.volume) + ' mm³' + support)
+    const options = []
+    if (p.supports === 'auto') options.push('auto supports')
+    if (p.brimWidth) options.push(p.brimWidth + ' mm outer brim')
+    const request = options.length ? ' · 3MF requests ' + options.join(' and ') + ' in PrusaSlicer' : ''
+    console.log(' ', p.id, mm(p.volume) + ' mm³' + request)
   }
   lengths(model)
 

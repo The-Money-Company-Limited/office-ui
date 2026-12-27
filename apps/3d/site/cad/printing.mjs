@@ -88,11 +88,15 @@ const entries = {
 }
 
 // PrusaSlicer reads object settings by 3MF id and a zero-based, inclusive range of faces.
-// Leave unrequested supports and all printer settings under the slicer's control.
-function slicerObject(id, name, count, supports) {
-  const settings = supports === 'auto'
-    ? '<metadata type="object" key="support_material" value="1"/><metadata type="object" key="support_material_auto" value="1"/>'
-    : ''
+// Omitted options keep the slicer's settings for that part.
+function slicerObject(id, name, count, { supports, brimWidth }) {
+  let settings = ''
+  if (supports === 'auto') {
+    settings += '<metadata type="object" key="support_material" value="1"/><metadata type="object" key="support_material_auto" value="1"/>'
+  }
+  if (brimWidth) {
+    settings += `<metadata type="object" key="brim_width" value="${brimWidth}"/><metadata type="object" key="brim_type" value="outer_only"/>`
+  }
   return `<object id="${id}"><metadata type="object" key="name" value="${name}"/>${settings}` +
     `<volume firstid="0" lastid="${count - 1}"><metadata type="volume" key="name" value="${name}"/></volume></object>`
 }
@@ -105,7 +109,7 @@ export function print3mf(k, { parts, bed }) {
     const points = vertices.map(([x, y, z]) => `<vertex x="${x}" y="${y}" z="${z}"/>`).join('')
     const faces = triangles.map(({ tri: [a, b, c] }) => `<triangle v1="${a}" v2="${b}" v3="${c}"/>`).join('')
     const name = part.name.replace(/[&<>"]/g, key => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[key])
-    settings.push(slicerObject(id, name, triangles.length, part.supports))
+    settings.push(slicerObject(id, name, triangles.length, part))
     objects.push(`<object id="${id}" type="model" name="${name}"><mesh><vertices>${points}</vertices><triangles>${faces}</triangles></mesh></object>`)
     build.push(`<item objectid="${id}" transform="1 0 0 0 1 0 0 0 1 ${bed.width / 2 + 4} ${bed.depth / 2 + 4} 0"/>`)
   })
