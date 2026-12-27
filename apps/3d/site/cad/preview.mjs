@@ -9,7 +9,10 @@ export function preview(k, assembly, fraction) {
       { x: bounds.xmax + 1, y: bounds.ymax + 1, z: bounds.zmax + 1 }
     )
     let vertices = 0, triangles = 0
-    const pieces = parts.map(({ shape, ...part }) => {
+    // Number the preview in file order when names repeat. Leave the export names intact.
+    const numbered = new Set(parts.map(p => p.name)).size !== parts.length
+    const pieces = parts.map(({ shape, ...part }, index) => {
+      if (numbered) part.name = (index + 1) + '. ' + part.name
       const b = part.bounds
       if (box !== null) {
         if (b.ymax <= cut + 1e-7) return part

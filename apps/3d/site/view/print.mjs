@@ -24,7 +24,10 @@ export async function printOptions(parts) {
   dialog.showModal()
   document.getElementById('print-list').scrollTop = 0
   await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }))
-  list.replaceChildren()
+  // Keep the layout intact through the exit transition, then release local part names.
+  Promise.allSettled(dialog.getAnimations().map(a => a.finished)).then(() => {
+    if (!dialog.open) list.replaceChildren()
+  })
   if (dialog.returnValue !== 'download') return
   return new Map(rows.map(({ id, brim, support }) => [id, {
     brimWidth: brim.checked ? outerBrim : undefined,

@@ -329,9 +329,13 @@ $('files').onclick = async event => {
   let format = button.dataset.format
   if (format === 'stl') format = (inspect.snapshot().selected || model.parts[0].id) + '.stl'
   if (format === '3mf') {
+    if (document.querySelector('dialog[open]')) return
     const slicer = await printOptions(model.parts)
-    $('export').focus()
-    if (slicer && requested === state && !busy && valid) schedule(format, slicer)
+    if (slicer && requested === state && !busy && valid) {
+      schedule(format, slicer)
+      await task
+    }
+    if (document.activeElement === document.body) $('export').focus({ preventScroll: true })
     return
   }
   schedule(format)
