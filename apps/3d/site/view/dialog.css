@@ -14,10 +14,24 @@ dialog::backdrop { background: #10161c4d }
 dialog form { display: flex; align-items: center }
 dialog form button { font-size: 22px; color: var(--soft); margin-right: -7px }
 dialog h2 { font-size: 17px }
+.dialog-actions { justify-content: end; gap: 8px }
+.dialog-actions button { font-size: 13px; margin: 0; color: var(--ink) }
 dialog p { color: var(--soft); margin: 12px 0 16px; line-height: 1.55 }
 dialog p:last-child { margin-bottom: 0; font-size: 13px; color: var(--ink) }
 dialog .row { gap: 10px; font-size: 13px; justify-content: space-between }
 dialog input { flex: 1; min-width: 0; height: 34px; border: 1px solid var(--border); border-radius: 7px; padding: 0 8px }
+#print-options { width: min(470px, 94vw); padding: clamp(16px, 5vw, 24px) }
+#print-title { outline: none }
+#print-list { max-height: min(42dvh, 390px); overflow: auto; scroll-padding-top: 36px; border-block: 1px solid var(--border) }
+#print-list table { table-layout: fixed; width: 100%; border-spacing: 0; font-size: 13px }
+#print-list th { padding: 5px; font-weight: 510; text-align: left; overflow-wrap: anywhere }
+#print-list thead th { position: sticky; top: 0; height: 34px; background: #f4f6f7; color: var(--soft); font-size: 12px }
+#print-list thead th + th { width: 68px; text-align: center }
+#print-list tr + tr > * { border-top: 1px solid var(--border) }
+#print-list i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px }
+#print-list label { display: grid; place-items: center; cursor: pointer; min-height: 42px }
+#print-list input { width: 17px; height: 17px; cursor: pointer; accent-color: var(--ink) }
+#print-note { font-size: 13px }
 #files:popover-open, dialog[open] { opacity: 1; transform: scale(1); transition-duration: 250ms }
 @starting-style {
   #files:popover-open { opacity: 0; transform: scale(.97) }

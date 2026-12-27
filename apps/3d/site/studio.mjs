@@ -5,6 +5,7 @@ import { scene } from './view/scene.mjs'
 import { dimensions, fill } from './view/dimensions.mjs'
 import { inspector, mm } from './view/inspect.mjs'
 import { documents } from './view/documents.mjs'
+import { printOptions } from './view/print.mjs'
 import { workspace } from './view/workspace.mjs'
 import { segments } from './view/segments.mjs'
 import { cutLimit } from './cad/cuts.mjs'
@@ -196,8 +197,8 @@ function show(data) {
   valid = true
 }
 
-function schedule(format) {
-  job = { state, fraction: view === 'section' ? amount : undefined, format }
+function schedule(format, slicer) {
+  job = { state, fraction: view === 'section' ? amount : undefined, format, slicer }
   message()
   if (!format) {
     valid = false
@@ -327,6 +328,12 @@ $('files').onclick = async event => {
   if (requested !== state || !valid || busy || button.disabled || $('export').disabled) return
   let format = button.dataset.format
   if (format === 'stl') format = (inspect.snapshot().selected || model.parts[0].id) + '.stl'
+  if (format === '3mf') {
+    const slicer = await printOptions(model.parts)
+    $('export').focus()
+    if (slicer && requested === state && !busy && valid) schedule(format, slicer)
+    return
+  }
   schedule(format)
 }
 

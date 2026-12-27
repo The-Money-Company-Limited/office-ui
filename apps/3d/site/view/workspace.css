@@ -1,9 +1,6 @@
 #open { gap: 7px; padding: 0 11px }
 #open svg { width: 17px }
 #close-file, #open { border: 1px solid #d8dbdd }
-#close-dialog form { justify-content: end; gap: 8px }
-#close-dialog form button { font-size: 13px; margin: 0; color: var(--ink) }
-#close-dialog form .primary { color: white }
 #open-dialog { max-height: calc(100dvh - 36px); overflow: auto }
 #open-dialog #choose-step { width: 100%; height: 44px; color: var(--ink); font-weight: 590 }
 #open-choices p:nth-of-type(2) { font-size: 12px }

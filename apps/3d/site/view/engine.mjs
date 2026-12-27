@@ -21,7 +21,7 @@ export function engine({ source, file, blank, title, defaults }, cache) {
     pending?.(Error(reason))
   }
 
-  async function run({ state, fraction, format }) {
+  async function run({ state, fraction, format, slicer }) {
     const { values, cuts } = state
     if (!format && fraction === undefined && full?.state === state) return full.mesh
     if (cache && !format && !cuts.length && Object.entries(defaults).every(([k, v]) => values[k] === v)) {
@@ -37,7 +37,7 @@ export function engine({ source, file, blank, title, defaults }, cache) {
         worker.onmessage = ({ data }) => data.error ? reject(Error(data.error)) : resolve(data.result)
         worker.onerror = () => stop('Could not run the CAD engine. Check the file and your connection.')
         worker.onmessageerror = () => stop('Could not read the CAD result.')
-        worker.postMessage({ values, cuts, fraction, format, source, file, blank, title })
+        worker.postMessage({ values, cuts, fraction, format, slicer, source, file, blank, title })
       })
       if (!format && fraction === undefined) full = { state, mesh: data }
       return data

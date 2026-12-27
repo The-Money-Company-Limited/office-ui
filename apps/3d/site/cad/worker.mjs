@@ -32,7 +32,7 @@ self.onmessage = async ({ data }) => {
       key = next
     }
     if (format) {
-      const bytes = exportFile(kernel, model, format)
+      const bytes = exportFile(kernel, model, format, data.slicer)
       self.postMessage({ result: bytes }, [bytes.buffer])
     } else {
       const result = preview(kernel, model, fraction)

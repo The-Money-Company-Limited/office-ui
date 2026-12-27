@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { strFromU8, unzipSync } from 'fflate'
 import { OcctKernel } from 'occt-wasm'
 
 export async function workbench(page) {
@@ -183,5 +184,45 @@ export async function workbench(page) {
   }
   await close()
   assert.equal(await cuts.count(), 1)
+  await checkPrintOptions(page)
   assert.deepEqual(posts, [])
+}
+
+async function checkPrintOptions(page) {
+  const dialog = page.locator('#print-options')
+  const brim = dialog.getByRole('checkbox', { name: 'Spindle Brim' })
+  const supports = dialog.getByRole('checkbox', { name: 'Frame Supports' })
+  const open = async () => {
+    await page.locator('#export').click()
+    await page.locator('[data-format="3mf"]').click()
+    await dialog.waitFor()
+    assert.equal(await dialog.locator('input:checked').count(), 0)
+  }
+  const save = async () => {
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      dialog.getByRole('button', { name: 'Download 3MF' }).click(),
+    ])
+    return unzipSync(await readFile(await file.path()))
+  }
+
+  await open()
+  assert.ok(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth))
+  await brim.check()
+  await page.keyboard.press('Escape')
+  await open()
+  await brim.check()
+  await supports.check()
+  const chosen = await save()
+  await open()
+  const plain = await save()
+  assert.deepEqual(chosen['3D/3dmodel.model'], plain['3D/3dmodel.model'])
+  const key = 'Metadata/Slic3r_PE_model.config'
+  assert.doesNotMatch(strFromU8(plain[key]), /brim_|support_material/)
+  const objects = strFromU8(chosen[key]).match(/<object .*?<\/object>/g)
+  assert.equal(objects.length, 6)
+  for (const object of objects) {
+    assert.equal(object.includes('key="brim_width" value="3"'), object.includes('value="Spindle"'))
+    assert.equal(object.includes('key="support_material_auto" value="1"'), object.includes('value="Frame"'))
+  }
 }
