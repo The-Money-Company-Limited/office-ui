@@ -19,7 +19,7 @@ dialog h2 { font-size: 17px }
 dialog p { color: var(--soft); margin: 12px 0 16px; line-height: 1.55 }
 dialog p:last-child { margin-bottom: 0; font-size: 13px; color: var(--ink) }
 dialog .row { gap: 10px; font-size: 13px; justify-content: space-between }
-dialog input { flex: 1; min-width: 0; height: 34px; border: 1px solid var(--border); border-radius: 7px; padding: 0 8px }
+#link input { flex: 1; min-width: 0; height: 34px; border: 1px solid var(--border); border-radius: 7px; padding: 0 8px }
 #print-options { width: min(470px, 94vw); padding: clamp(16px, 5vw, 24px) }
 #print-title { outline: none }
 #print-list { max-height: min(42dvh, 390px); overflow: auto; scroll-padding-top: 36px; border-block: 1px solid var(--border) }
