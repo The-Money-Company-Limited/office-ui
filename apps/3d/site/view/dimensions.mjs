@@ -1,4 +1,4 @@
-import { fields, defaults } from './source.mjs'
+import { mm } from './inspect.mjs'
 
 const $ = id => document.getElementById(id)
 
@@ -7,40 +7,81 @@ export function fill(input) {
   input.style.setProperty('--end', percent + '%')
 }
 
-export function dimensions(initial, update, refresh) {
-  let values = initial
-  const history = [initial]
-  let index = 0
+// A history entry contains both the stock dimensions and the cuts made on it.
+export function dimensions({ fields, defaults }, history, update, refresh, editCut) {
+  let current = history.items[history.index]
   const controls = new Map()
-  $('settings').hidden = !fields.length
+  $('inputs').replaceChildren()
   $('inputs').onsubmit = event => event.preventDefault()
+  $('settings').hidden = false
 
   function commit() {
-    if (equal(values, history[index])) return
-    history.splice(index + 1)
-    history.push(values)
-    if (history.length > 80) history.shift()
-    index = history.length - 1
+    const saved = history.items[history.index]
+    if (saved.cuts === current.cuts && equal(current.values, saved.values)) return
+    history.items.splice(history.index + 1)
+    history.items.push(current)
+    if (history.items.length > 80) history.items.shift()
+    history.index = history.items.length - 1
     buttons()
   }
 
   function buttons() {
-    $('undo').disabled = index < 1
-    $('redo').disabled = index === history.length - 1
-    $('reset').disabled = equal(values, defaults) && !$('inputs').matches(':invalid')
+    $('undo').disabled = history.index < 1
+    $('redo').disabled = history.index === history.items.length - 1
+    $('reset').disabled = !current.cuts.length && equal(current.values, defaults) && !$('inputs').matches(':invalid')
     refresh()
   }
 
   function apply(next, changed) {
-    values = next
+    current = next
     for (const [key, { field, slider }] of controls) {
       if (changed && changed !== key) continue
-      field.value = slider.value = values[key]
+      field.value = slider.value = current.values[key]
       field.removeAttribute('aria-invalid')
       fill(slider)
     }
+    if (!changed) listCuts()
     buttons()
-    update(values)
+    update(current)
+  }
+
+  function change(key, n) {
+    apply({ ...current, values: { ...current.values, [key]: n } }, key)
+  }
+
+  function edit(next) {
+    apply(next)
+    commit()
+  }
+
+  function listCuts() {
+    const list = $('features')
+    list.replaceChildren()
+    list.hidden = !current.cuts.length
+    $('settings-title').textContent = fields.length ? 'Dimensions' : 'Through cuts'
+    $('no-fields').hidden = !!fields.length || !!current.cuts.length
+    for (const [index, cut] of current.cuts.entries()) {
+      const item = document.createElement('div')
+      const label = document.createElement('button')
+      const size = cut.diameter ? 'Ø' + mm(cut.diameter) : cut.width + ' × ' + mm(cut.height)
+      label.dataset.edit = index
+      label.textContent = size + ' · ' + cut.part
+      label.title = 'Edit cut along ' + cut.axis.toUpperCase() + ' at ' + cut.u + ', ' + cut.v + ' mm'
+      label.setAttribute('aria-label', 'Edit cut ' + (index + 1) + ', ' + label.textContent)
+      label.onclick = () => editCut(index)
+      const remove = document.createElement('button')
+      remove.type = 'button'
+      remove.dataset.remove = index
+      remove.setAttribute('aria-label', 'Remove cut ' + (index + 1) + ' on ' + cut.part)
+      remove.textContent = '×'
+      remove.onclick = () => edit({ ...current, cuts: current.cuts.filter((_, i) => i !== index) })
+      item.append(label, remove)
+      list.append(item)
+    }
+  }
+
+  function equal(a, b) {
+    return fields.every(({ key }) => a[key] === b[key])
   }
 
   for (const { key, label, min, max, step } of fields) {
@@ -51,7 +92,7 @@ export function dimensions(initial, update, refresh) {
     caption.textContent = label
     caption.htmlFor = field.id = 'dim-' + key
     for (const input of [field, slider]) {
-      Object.assign(input, { min, max, step, value: values[key] })
+      Object.assign(input, { min, max, step, value: current.values[key] })
       input.title = min + ' to ' + max + ' mm'
     }
     slider.setAttribute('aria-label', label + ' in millimetres')
@@ -62,7 +103,7 @@ export function dimensions(initial, update, refresh) {
     hint.setAttribute('role', 'alert')
     field.setAttribute('aria-describedby', hint.id)
     wrapper.append(hint)
-    slider.oninput = () => apply({ ...values, [key]: slider.valueAsNumber }, key)
+    slider.oninput = () => change(key, slider.valueAsNumber)
     slider.onchange = commit
     field.oninput = () => {
       field.setAttribute('aria-invalid', !field.validity.valid)
@@ -71,7 +112,7 @@ export function dimensions(initial, update, refresh) {
     field.onkeydown = event => {
       if (event.key === 'Escape') {
         event.stopPropagation()
-        field.value = values[key]
+        field.value = current.values[key]
         field.removeAttribute('aria-invalid')
         buttons()
       }
@@ -79,30 +120,20 @@ export function dimensions(initial, update, refresh) {
       if (event.key === 'Enter' || event.key === 'Escape') field.blur()
     }
     field.onchange = () => {
-      if (!field.validity.valid || values[key] === field.valueAsNumber) return
-      apply({ ...values, [key]: field.valueAsNumber }, key)
+      if (!field.validity.valid || current.values[key] === field.valueAsNumber) return
+      change(key, field.valueAsNumber)
       commit()
     }
     controls.set(key, { field, slider })
     $('inputs').append(wrapper)
   }
-  $('undo').onclick = () => apply(history[--index])
-  $('redo').onclick = () => apply(history[++index])
-  $('reset').onclick = () => {
-    apply(defaults)
-    commit()
-  }
-  document.addEventListener('keydown', event => {
-    if (event.target.matches('input[type=number], dialog *')) return
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
-      event.preventDefault()
-      $(event.shiftKey ? 'redo' : 'undo').click()
-    }
-  })
+  $('undo').onclick = () => apply(history.items[--history.index])
+  $('redo').onclick = () => apply(history.items[++history.index])
+  $('reset').onclick = () => edit({ values: defaults, cuts: [] })
+  listCuts()
   buttons()
-  return () => fields.some(({ key }) => controls.get(key).field.valueAsNumber !== values[key])
-}
-
-function equal(a, b) {
-  return fields.every(({ key }) => a[key] === b[key])
+  return {
+    edit,
+    hasDraft: () => fields.some(({ key }) => controls.get(key).field.valueAsNumber !== current.values[key]),
+  }
 }

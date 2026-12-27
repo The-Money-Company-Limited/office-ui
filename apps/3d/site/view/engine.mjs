@@ -1,5 +1,3 @@
-import { defaults, source } from './source.mjs'
-
 // The small default meshes open without loading WebAssembly. A changed recipe invalidates both.
 export async function readPreview(hash) {
   try {
@@ -13,32 +11,41 @@ export async function readPreview(hash) {
   }
 }
 
-export function engine(cache) {
-  let worker, full
+// Each document owns one CAD worker. Closing a file releases its kernel and file bytes.
+export function engine({ source, file, blank, title, defaults }, cache) {
+  let worker, full, pending
 
-  // The UI waits for one transaction at a time. While dragging, only the latest input is queued.
-  return function run(job) {
-    const { values, fraction, format } = job
-    if (!format && fraction === undefined && full?.values === values) {
-      return Promise.resolve(full.mesh)
-    }
-    if (cache && !format && Object.keys(defaults).every(k => defaults[k] === values[k])) {
-      if (fraction === undefined) return Promise.resolve(cache.solid)
-      if (fraction === 0.5) return Promise.resolve(cache.section)
-    }
-    worker ??= new Worker(new URL('../cad/worker.mjs', import.meta.url), { type: 'module' })
-    return new Promise((resolve, reject) => {
-      worker.onmessage = ({ data }) => {
-        if (data.error) return reject(Error(data.error))
-        if (!format && fraction === undefined) full = { values, mesh: data.result }
-        resolve(data.result)
-      }
-      worker.onerror = () => {
-        worker.terminate()
-        worker = null
-        reject(Error('The CAD engine could not start. Check your connection and reload.'))
-      }
-      worker.postMessage({ ...job, source })
-    })
+  function stop(reason = 'Cancelled.') {
+    worker?.terminate()
+    worker = undefined
+    pending?.(Error(reason))
   }
+
+  async function run({ state, fraction, format }) {
+    const { values, cuts } = state
+    if (!format && fraction === undefined && full?.state === state) return full.mesh
+    if (cache && !format && !cuts.length && Object.entries(defaults).every(([k, v]) => values[k] === v)) {
+      if (fraction === undefined) return cache.solid
+      if (fraction === 0.5) return cache.section
+    }
+    if (pending) throw Error('Wait for the previous operation to finish.')
+    worker ??= new Worker(new URL('../cad/worker.mjs', import.meta.url), { type: 'module' })
+    const timer = setTimeout(() => stop('The CAD engine took too long. Try fewer parts or simpler details.'), 45000)
+    try {
+      const data = await new Promise((resolve, reject) => {
+        pending = reject
+        worker.onmessage = ({ data }) => data.error ? reject(Error(data.error)) : resolve(data.result)
+        worker.onerror = () => stop('Could not run the CAD engine. Check the file and your connection.')
+        worker.onmessageerror = () => stop('Could not read the CAD result.')
+        worker.postMessage({ values, cuts, fraction, format, source, file, blank, title })
+      })
+      if (!format && fraction === undefined) full = { state, mesh: data }
+      return data
+    } finally {
+      pending = undefined
+      clearTimeout(timer)
+    }
+  }
+
+  return { run, stop }
 }

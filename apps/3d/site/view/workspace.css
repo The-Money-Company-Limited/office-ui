@@ -1,0 +1,92 @@
+#open { gap: 7px; padding: 0 11px }
+#open svg { width: 17px }
+#close-file, #open { border: 1px solid #d8dbdd }
+#close-dialog form { justify-content: end; gap: 8px }
+#close-dialog form button { font-size: 13px; margin: 0; color: var(--ink) }
+#close-dialog form .primary { color: white }
+#open-dialog { max-height: calc(100dvh - 36px); overflow: auto }
+#open-dialog #choose-step { width: 100%; height: 44px; color: var(--ink); font-weight: 590 }
+#open-choices p:nth-of-type(2) { font-size: 12px }
+#open-dialog #open-error { color: #ab350b; font-size: 14px }
+#open-choices h3, #workspace h3 { font-size: 13px; margin: 0; font-weight: 600 }
+#blanks { display: flex; gap: 10px; margin-top: 10px }
+#blanks button { flex: 1; height: 60px; border: 1px solid #d8dbdd; gap: 8px }
+#blanks svg { width: 36px; height: 31px; stroke-width: 1.4 }
+#stage.receiving::after { content: 'Drop a STEP file here'; position: absolute; inset: 12px; display: grid; place-items: center; border-radius: 16px; background: #fff8f3ed; border: 2px dashed var(--accent); color: #a53b0c; font-size: 20px; pointer-events: none }
+.segments { display: flex; position: relative; gap: 2px; padding: 3px; background: #f0f1f2; border-radius: 11px }
+.segments button { position: relative; flex: 1; height: 32px; padding-inline: 6px; font-size: 13px; color: var(--soft) }
+.segments button[aria-pressed=true] { color: var(--ink); font-weight: 590; background: transparent }
+.segments button:hover:enabled:not([aria-pressed=true]) { color: var(--ink); background: #e6e8ea }
+.segments i { position: absolute; top: 3px; left: 0; height: 32px; border-radius: 8px; background: white; box-shadow: 0 0 0 1px #181b2109,0 1px 4px #181b211f }
+.segments.ready i { transition: transform var(--enter), width var(--enter) }
+#tools { margin: 15px 17px 0; flex: none }
+#tool-caption { margin: 22px 14px 0; padding: 10px 16px; border: 1px solid #dfe1e4; border-radius: 12px; max-width: calc(100% - 28px); background: #fffffff2; box-shadow: 0 2px 6px #1d262b08; font-size: 13px; color: var(--ink); font-weight: 530; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#workspace { min-width: 0 }
+aside:has(#workspace:not([hidden])) #tools { position: sticky; z-index: 1; top: 10px; box-shadow: 0 0 0 11px white }
+#workspace fieldset { border: none; margin: 0; padding: 0; min-width: 0 }
+#workspace h2 { font-size: 17px; overflow-wrap: anywhere; margin: 0 0 6px }
+#workspace p, #no-fields { color: var(--soft); font-size: 13px; line-height: 1.53; margin: 8px 0 0; overflow-wrap: anywhere }
+#workspace .field, .select-line { font-size: 13px; margin: 12px 0 0 }
+#workspace .field b { font-weight: 450 }
+#workspace .field input { width: 68px }
+.select-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; white-space: nowrap }
+.select-line select { flex: 1; min-width: 0; max-width: 60%; height: 34px; border-radius: 7px; border: 1px solid #d9dcdf; color: var(--ink); background: white; padding: 0 8px; font: inherit; text-overflow: ellipsis }
+#work-selection { margin: 0 0 19px }
+#work-selection select { max-width: 77% }
+#workspace .separator { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 11px; justify-content: space-between }
+#workspace .row button { width: auto; padding-inline: 7px; font-size: 12px; color: var(--ink) }
+#apply-cut, #run-test, #print-guide { margin-top: 17px; width: 100%; height: 38px }
+#features { display: grid; gap: 6px; margin-top: 15px }
+#features div { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; padding: 2px; background: #f5f6f7; border-radius: 8px; overflow-wrap: anywhere }
+#features [data-edit] { justify-content: flex-start; flex: 1; white-space: normal; height: auto; min-height: 34px; text-align: left; overflow-wrap: anywhere }
+#features [data-edit]::after { content: 'Edit'; margin-left: auto; padding-left: 6px; font-size: 12px; color: var(--soft) }
+#features [data-remove] { font-size: 17px; width: 34px; color: var(--soft) }
+#guide .overline { color: #ae3e10; font-size: 12px; font-weight: 550; margin: 2px 0 5px }
+#guide #instruction { color: #343a40; font-size: 14px; min-height: 4lh }
+.guide-buttons { margin: 14px 0 18px; display: flex; gap: 10px }
+.guide-buttons button { flex: 1 }
+#steps { margin: 0; padding: 14px 0 0; border-top: 1px solid var(--border); list-style: none }
+#steps button { justify-content: start; gap: 12px; width: 100%; height: auto; min-height: 39px; font-weight: 450; text-align: left; white-space: normal; overflow-wrap: anywhere }
+#steps button[aria-current=step] { background: #f0f1f2; font-weight: 590 }
+#steps b { display: grid; place-items: center; border: 1px solid #d5d7d8; border-radius: 50%; font-size: 11px; width: 21px; height: 21px; flex: none; color: var(--soft) }
+#steps [aria-current=step] b { background: var(--ink); border-color: var(--ink); color: white }
+.outline, .guide-buttons button:first-child { border: 1px solid #d8dbdd }
+#result { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 14px }
+#result .row { justify-content: space-between; gap: 8px }
+#legend { font-size: 12px; color: var(--soft) }
+.ramp { height: 9px; border-radius: 8px; margin: 7px 0 3px; background: linear-gradient(to right,#284bb7,#14aab4,#f2d453,#e63f1d) }
+#time { min-width: 0 }
+#clock { white-space: nowrap; font-size: 12px }
+#metrics { display: grid; grid-template-columns: 1fr auto; font-size: 13px; gap: 9px; margin-top: 16px }
+#workspace #test-info { color: var(--ink) }
+#test-info:empty { display: none }
+#workspace #scope, #workspace #guide-note { margin-top: 12px; font-size: 12px }
+@media (max-width:800px), (max-height:510px) {
+  #open span { display: none }
+  #open { padding-inline: 8px }
+  #tool-caption { margin-top: 13px }
+  #workspace .field input, #workspace select { font-size: 16px }
+  #workspace .field, .select-line, #workspace p { font-size: 14px }
+  #guide #instruction { min-height: auto }
+  #workspace { padding-bottom: 25px }
+}
+@media (max-width:450px) {
+  #share { font-size: 0; gap: 0 }
+  #share svg { margin-right: 0 }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #workspace, #settings { animation: reveal var(--enter) }
+  @keyframes reveal { from { transform: translateY(6px); opacity: 0; filter: blur(2px) } }
+}
+@media print {
+  body:has(#guide:not([hidden])) { display: block; height: auto }
+  body:has(#guide:not([hidden])) > :not(#sheet) { display: none !important }
+  body #sheet[hidden]:has(h2) { display: block !important; line-height: 1.5 }
+  #sheet h2 { margin: 0 0 6px; font-size: 22px }
+  #sheet { font-size: 12px }
+  #sheet h2 { overflow-wrap: anywhere }
+  #sheet li { break-inside: avoid; margin-block: 12px; padding-left: 4px; overflow-wrap: anywhere; clear: both }
+  #sheet li::after { display: block; content: ''; clear: both }
+  #sheet canvas { width: 39mm; float: right; margin-left: 5mm }
+  #sheet span { display: block; color: var(--soft); font-size: 11px; margin-block: 2px 5px }
+}

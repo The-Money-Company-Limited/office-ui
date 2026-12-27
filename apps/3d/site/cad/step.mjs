@@ -10,7 +10,7 @@ export function step(k, { title, parts }) {
     children.forEach((label, i) => {
       const ref = doc.getReferredLabel(label)
       doc.setName(ref, parts[i].name)
-      doc.setColor(ref, parts[i].color.slice(1).match(/../g).map(linear))
+      doc.setColor(ref, parts[i].color.slice(1).match(/../g).map(hex => parseInt(hex, 16) / 255))
     })
     const source = doc.exportSTEP({ unit: 'mm', schema: 'AP214' })
     const readback = k.importStep(source)
@@ -24,9 +24,4 @@ export function step(k, { title, parts }) {
   } finally {
     doc.close()
   }
-}
-
-function linear(hex) {
-  const value = parseInt(hex, 16) / 255
-  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
 }

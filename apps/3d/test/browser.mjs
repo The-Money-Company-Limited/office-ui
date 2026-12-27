@@ -8,6 +8,7 @@ import { chromium } from 'playwright-core'
 import { OcctKernel } from 'occt-wasm'
 import { Miniflare } from 'miniflare'
 import { release } from './worker.mjs'
+import { workbench } from './workbench.mjs'
 
 const server = await context({ write: false })
 const servedir = await mkdtemp(join(tmpdir(), '3d-browser-'))
@@ -175,6 +176,12 @@ export function build({ box, part }) { part('new', box(10, 82, 20)) }
     assert.ok(camera.y + camera.height <= readout.y)
   }
   assert.equal(await page.locator('#fit').evaluate(button => getComputedStyle(button).transitionDuration), '0s')
+  await cp(resolve(process.argv[2], 'model.mjs'), join(servedir, 'model.mjs'))
+  await page.route('**/api/views/*', async route => {
+    const response = await worker.dispatchFetch(route.request().url())
+    await route.fulfill({ status: response.status, contentType: 'application/json', body: await response.text() })
+  })
+  await workbench(page)
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()

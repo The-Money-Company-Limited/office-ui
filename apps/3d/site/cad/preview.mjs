@@ -1,6 +1,6 @@
 // Never clip the shapes used for export. A cut includes its own planar faces.
 export function preview(k, assembly, fraction) {
-  const { parts, bounds, measurements, bed } = assembly
+  const { parts, bounds, measurements, bed, instructions } = assembly
   const mark = k.checkpoint()
   try {
     const cut = fraction === undefined ? null : bounds.ymin + (bounds.ymax - bounds.ymin) * fraction
@@ -17,7 +17,7 @@ export function preview(k, assembly, fraction) {
       }
       return { ...part, mesh: tessellate(k, shape) }
     })
-    return { parts: pieces, bounds, measurements, bed, cut }
+    return { parts: pieces, bounds, measurements, bed, cut, instructions }
   } finally {
     k.releaseSince(mark)
   }

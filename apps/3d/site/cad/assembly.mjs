@@ -1,12 +1,14 @@
+import { machine, validateCuts } from './cuts.mjs'
 import { shapes } from './shapes.mjs'
 import { printable, validate } from './parameters.mjs'
 import { outerBrim, plate } from './plate.mjs'
 
 const colors = ['#bec8cc', '#ec652e', '#475564', '#e1ac4b', '#78aba6']
 
-export function assemble(k, { build, title, fields }, values) {
+export function assemble(k, { build, title, fields, instructions }, values, cuts = []) {
   validate(fields, values)
   k.releaseAll()
+  const tools = shapes(k)
   const parts = []
   const measurements = []
   const ids = new Set()
@@ -52,7 +54,6 @@ export function assemble(k, { build, title, fields }, values) {
     const bounds = k.getBoundingBox(shape)
     const brimWidth = brim === 'outer' ? outerBrim : undefined
     const piece = { id, name, shape, volume, color, explode, print, bounds, slide, supports, brimWidth }
-    for (const previous of parts) checkFit(k, previous, piece)
     parts.push(piece)
     return shape
   }
@@ -64,12 +65,36 @@ export function assemble(k, { build, title, fields }, values) {
     measurements.push([label, mm])
   }
 
-  build({ ...shapes(k), part, measure }, Object.freeze({ ...values }))
+  build({ ...tools, part, measure }, Object.freeze({ ...values }))
   if (!parts.length) throw Error('Call part(id, shape) to include a solid in the assembly.')
+  validateCuts(cuts, [...ids])
+  for (const [i, p] of parts.entries()) {
+    const changes = cuts.filter(c => c.part === p.id)
+    if (changes.length) {
+      p.stock = p.bounds
+      const result = machine(k, tools, p.shape, p.stock, changes)
+      p.shape = k.getSubShapes(result, 'solid')[0]
+      p.bounds = k.getBoundingBox(p.shape)
+      p.volume = k.getVolume(p.shape)
+      if (!Number.isFinite(p.volume) || p.volume <= 0) throw Error('The cut leaves no solid material.')
+    }
+    const { x, y, z } = k.getCenterOfMass(p.shape)
+    p.center = [x, y, z]
+    p.inertia = k.getInertia(p.shape)
+    for (let j = 0; j < i; j++) checkFit(k, parts[j], p)
+  }
+  if (instructions !== undefined) {
+    const remaining = new Set(ids)
+    if (!Array.isArray(instructions) || instructions.length !== parts.length ||
+        !instructions.every(row => Array.isArray(row) && row.length === 2 && remaining.delete(row[0]) && printable(row[1]))) {
+      throw Error('Give each part exactly one [id, instruction] in assembly order.')
+    }
+  }
   const bounds = combinedBounds(parts.map(part => part.bounds))
   const stride = bounds.zmax - bounds.zmin + 6
   parts.forEach((p, i) => { p.explode ??= [0, 0, i * stride] })
-  return { title, parts, bounds, measurements, bed: plate(k, parts) }
+  // User cuts can invalidate distances measured by the original build function.
+  return { title, parts, bounds, measurements: cuts.length ? [] : measurements, instructions, bed: plate(k, parts) }
 }
 
 function vector(values) {

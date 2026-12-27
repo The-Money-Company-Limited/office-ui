@@ -67,6 +67,24 @@ test('a link survives object eviction, stays immutable and cannot be read from a
   assert.deepEqual(await loaded.json(), view)
 })
 
+test('a shared edit stores just the two bounded cut profiles on named parts', async t => {
+  const worker = start(t)
+  const drill = { part: 'lid-1', axis: 'z', u: 12, v: 12, diameter: 4 }
+  const slot = { part: 'lid-1', axis: 'z', u: 18, v: 12, width: 4, height: 3 }
+  const save = cuts => post(worker, JSON.stringify({ ...view, cuts }))
+  const response = await save([drill, slot])
+  assert.equal(response.status, 201)
+  const { id } = await response.json()
+  const loaded = await worker.dispatchFetch(views + '/' + id)
+  assert.deepEqual(await loaded.json(), { ...view, cuts: [drill, slot] })
+  for (const bad of [
+    null, {}, [null], Array(13).fill(drill), [{ ...drill, part: 'unrelated' }],
+    [{ ...drill, axis: 'toString' }], [{ ...drill, u: -1 }], [{ ...drill, v: '1' }],
+    [{ ...drill, diameter: 0 }], [{ ...slot, height: undefined }], [{ ...slot, diameter: 3 }],
+    [{ ...slot, source: 'x' }], [{ ...slot, width: 100001 }],
+  ]) assert.equal((await save(bad)).status, 400)
+})
+
 test('changing the model invalidates saved links at the API boundary', async t => {
   const worker = start(t)
   const { id } = await (await post(worker, JSON.stringify(view))).json()

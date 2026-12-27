@@ -1,6 +1,6 @@
 # Make a model in Cool 3D
 
-Replace **model.mjs**. That is the only file a design needs. Use three named exports and millimetres, Z up. For example,
+Replace **model.mjs**. That is the only file a design needs. Use the three required exports below. Work in millimetres with Z up.
 
 ```js
 export const title = 'Drill guide'
@@ -29,10 +29,29 @@ Destructure the operations you need from the first argument. Each operation retu
 - For a tall, narrow part that must stand on a small end, such as a vertical guide pin, add `brim: 'outer'` to that part’s options. This asks PrusaSlicer for a removable 3 mm rim around the first layer to help it stick. The preview shows the part itself. Check the brim and supports in the slicer before printing. Omit either option to keep the slicer’s setting. Other slicers may ignore these requests.
 - `measure('Clearance', k.distanceBetween(a,b))` displays a length from the CAD kernel. Pick working faces if the parts touch elsewhere. For advanced operations use `k`, the [occt-wasm 5.29.0](https://github.com/andymai/occt-wasm/tree/v5.29.0) kernel. Keep model.mjs self-contained. Build synchronously without imports or I/O. Never retain handles across builds.
 
+## Show how the parts fit
+
+For an assembly with a known sequence, add an optional `instructions` export to `model.mjs`. Include every part id exactly once, in order. Use one short, specific instruction per part. For a model with parts named `plate` and `pin`, for example,
+
+```js
+export const instructions = [
+  ['plate', 'Lay the flat face down with the recessed hole facing up.'],
+  ['pin', 'Slide the narrow end into the hole until the shoulder sits in the recess.'],
+]
+```
+
+**Guide** shows each part in its final position with earlier parts dimmed. Check the actual insertion path and any required hardware separately. Omit the export if you only know the parts, and Guide will list them in file order. Print the list for dimensions, volumes and illustrations.
+
+## Work in the browser
+
+- **Open** a local STEP file or start a plate or disc. Use a single .step or .stp file up to 8 MiB with up to 32 closed solids and 4,096 faces. Remove loose geometry and resolve overlaps first. STEP keeps assembled shapes and placements. Dimensions, construction history and print settings belong to the source design. Local models stay in the tab. Export before closing them.
+- **Cut** removes material from one part along X, Y or Z. Choose a plane or cylinder on the part, or enter the two offsets from its original minimum corner. Set the circle diameter or rectangle size. The cut goes through the part and must leave one solid. Edit or remove a cut in Design. Each configuration can keep up to 12. Recheck clearances after a cut. The original custom measurements are hidden while cuts are present.
+- **Test** runs on one solid at a time. Drop uses the print orientation, a tilt and a rigid floor. It shows motion without damage. Static load fixes one end of a chosen axis and spreads the force over the opposite end. Enter the material’s Young’s modulus in MPa. This coarse, linear finite element estimate assumes uniform material, small movements and Poisson’s ratio 0.30. Switch from the smooth surface to the cell grid to inspect what the solver used. Grid movement is magnified by the indicated factor. Check the grid size and volume error. Thin features can disappear. The estimate excludes joints and infill and cannot establish a safe load.
+
 ## Check and publish
 
 From this folder, run `node tools/check.mjs ..` (Node 22+). Run only code you trust. The command checks solids, overlap and print meshes at the default and each dimension’s limits separately. It reopens default STEP, regenerates the preview and the sharing Worker for this model, and writes **result.step**, **result.3mf** and **views.png** in the parent folder. It moves previous files with those names to a new previous-3d folder before checking. For an additional drawing or print file, run `node tools/check.mjs .. views.svg` or `node tools/check.mjs .. guide.stl` using the part id. Deliver only filenames listed by the successful run. Other STL or SVG files in a shared folder may belong to a different design. Check any critical combinations, clearances, travel or manufacturing constraints separately.
 
-If the user asked only for a file, return the requested export and stop. For an online model, publish the whole folder to the new private copy with `cool publish . --computer <id>`, using its returned computer id. Inspect the result. The browser rebuilds edits locally. STEP keeps the assembled geometry. Keep the source for its parameters. Share view saves a configuration for 30 days with the site’s existing permissions. Changing model.mjs invalidates those links.
+If the user asked only for a file, return the requested export and stop. For an online model, publish the whole folder to the new private copy with `cool publish . --computer <id>`, using its returned computer id. Inspect the result. The browser rebuilds edits locally. STEP keeps the assembled geometry. Keep the source for its parameters. On the published design, Share view saves the dimensions, through cuts and view for up to 30 days with the site’s existing permissions. Local files and test results stay in the tab. Changing model.mjs invalidates those links.
 
 This software uses facilities of the Open CASCADE Technology software. Keep [the notices and source links](notices.html) with the copy.
