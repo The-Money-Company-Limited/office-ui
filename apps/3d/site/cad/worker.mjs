@@ -16,8 +16,6 @@ self.onmessage = async ({ data: { values, fraction, format, source } }) => {
     }
     const next = JSON.stringify(values)
     if (next !== key) {
-      // A failed build releases the previous model's handles too.
-      key = undefined
       model = assemble(kernel, recipe, values)
       key = next
     }
@@ -31,6 +29,9 @@ self.onmessage = async ({ data: { values, fraction, format, source } }) => {
       self.postMessage({ result }, buffers)
     }
   } catch (error) {
+    // A failed rebuild can invalidate the old handles and leave new ones allocated.
+    key = model = undefined
+    kernel?.releaseAll()
     self.postMessage({ error: error.message || 'Could not build the solid. Check the dimensions.' })
   }
 }

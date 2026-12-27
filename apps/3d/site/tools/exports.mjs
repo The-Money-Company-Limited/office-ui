@@ -1,4 +1,5 @@
-import { lstat, mkdir, mkdtemp, realpath, rename, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { link, lstat, mkdir, mkdtemp, open, realpath, rename, unlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 
@@ -43,7 +44,16 @@ function outside(site, folder) {
   if (path !== '..' && !path.startsWith('..' + sep)) throw Error('Write exports outside the site, e.g. node tools/check.mjs ..')
 }
 
-// Exclusive creates keep a link planted during a long build from redirecting an export.
-export function writeNew(file, data) {
-  return writeFile(file, data, { flag: 'wx' })
+// Link a completed file into place. A competing export or symlink wins without being overwritten.
+export async function writeNew(file, data) {
+  const folder = dirname(file)
+  if (await realpath(folder) !== folder) throw Error('The output folder changed during the build.')
+  const temp = join(folder, '.cool-' + randomUUID() + '.tmp')
+  const handle = await open(temp, 'wx')
+  try {
+    await handle.writeFile(data).finally(() => handle.close())
+    await link(temp, file)
+  } finally {
+    await unlink(temp)
+  }
 }

@@ -18,7 +18,7 @@ function field([key, spec]) {
   if (!/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/.test(key) || key in Object.prototype || key === 'prototype') {
     throw Error('Choose a simple parameter name instead of ' + key + '.')
   }
-  if (!Array.isArray(spec)) throw Error(key + ' needs [label, value, min, max, step].')
+  if (!Array.isArray(spec) || spec.length !== 5) throw Error(key + ' needs [label, value, min, max, step].')
   const [label, value, min, max, step] = spec
   if (!printable(label) || ![min, max, step, value].every(Number.isFinite)
       || min >= max || value < min || value > max || step <= 0 || step > max - min) {
