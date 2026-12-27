@@ -77,6 +77,13 @@ export function build({ box, part }) { part('new', box(10, 82, 20)) }
   await page.locator('#status.ok').waitFor()
   assert.equal(await page.locator('#amount').inputValue(), '51')
 
+  // Leave room for the published site's touch controls and the margin below them.
+  const commentBar = 68
+  await lastPart.click()
+  const travel = await page.locator('#travel').boundingBox()
+  assert.ok(travel.y + travel.height <= page.viewportSize().height - commentBar)
+  await page.keyboard.press('Escape')
+
   // The cut and the exploded pose are for display. A download keeps full assembled solids.
   await page.locator('#export').click()
   const [file] = await Promise.all([
@@ -119,8 +126,14 @@ export function build({ box, part }) { part('new', box(10, 82, 20)) }
   for (const mode of ['exploded', 'print', 'assembled']) {
     await page.locator('[data-view=' + mode + ']').click()
     await page.locator('#status.ok').waitFor()
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    assert.ok(await page.locator('main').evaluate(main =>
+      document.documentElement.scrollWidth <= innerWidth && main.scrollWidth <= main.clientWidth))
   }
+  const notices = page.locator('footer a')
+  await notices.scrollIntoViewIfNeeded()
+  const link = await notices.boundingBox()
+  assert.ok(link.y + link.height <= page.viewportSize().height - commentBar)
+
   // Delay a real save response until the user changes their view.
   worker = new Miniflare(await release(servedir))
   const saved = Promise.withResolvers()
@@ -138,17 +151,29 @@ export function build({ box, part }) { part('new', box(10, 82, 20)) }
   await page.locator('#share').click()
   assert.equal(await saved.promise, 201)
   await page.locator('#in').click()
+  await notices.scrollIntoViewIfNeeded()
   deliver.resolve()
-  await page.locator('#notice').waitFor()
+  const notice = page.locator('#notice')
+  await notice.waitFor()
+  const box = await notice.boundingBox()
+  assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height - commentBar)
   assert.ok(await page.locator('#link').isHidden())
   await page.locator('#share').click()
   await page.locator('#link').waitFor()
   await page.keyboard.press('Escape')
-  assert.ok(await page.locator('#share').evaluate(el => el === document.activeElement))
+  // Escape closes the dialog before its close event returns focus to Share.
+  await page.locator('#share:focus').waitFor()
 
-  const canvas = await page.locator('#model').boundingBox()
-  const camera = await page.locator('#camera').boundingBox()
-  assert.ok(canvas.x + canvas.width <= camera.x)
+  await page.locator('[data-view=section]').click()
+  await lastPart.click()
+  for (const [width, height] of [[320, 320], [568, 320], [320, 568], [1001, 568], [1280, 568]]) {
+    await page.setViewportSize({ width, height })
+    const canvas = await page.locator('#model').boundingBox()
+    const camera = await page.locator('#camera').boundingBox()
+    const readout = await page.locator('#bottom').boundingBox()
+    assert.ok(canvas.x + canvas.width <= camera.x)
+    assert.ok(camera.y + camera.height <= readout.y)
+  }
   assert.equal(await page.locator('#fit').evaluate(button => getComputedStyle(button).transitionDuration), '0s')
   assert.deepEqual(errors, [])
 } finally {
