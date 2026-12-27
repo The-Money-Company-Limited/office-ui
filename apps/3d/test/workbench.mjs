@@ -55,9 +55,37 @@ export async function workbench(page) {
   await result.waitFor()
   assert.match(await get('#metrics').innerText(), /[\d.]+ MPa/)
   await get('#plot').selectOption('motion')
+  assert.match(await get('#tool-caption').innerText(), /×\d+/)
   await get('#plot').selectOption('grid')
+  await get('#force').fill('')
+  await get('#force').fill('2')
+  await get('#force').press('Tab')
+  assert.ok(await result.isHidden())
   await page.keyboard.press('Escape')
   await get('#settings').waitFor()
+
+  // Carry the active step through tests, cutting and the next part export.
+  await tool('guide')
+  await get('#next').click()
+  await tool('test')
+  assert.equal(await get('#work-part').inputValue(), 'fixed-pad')
+  await tool('cut')
+  assert.equal(await get('#work-part').inputValue(), 'fixed-pad')
+  await get('#cut-width').fill('1')
+  await get('#apply-cut').click()
+  await cuts.waitFor()
+  await ready()
+  await get('#export').click()
+  const [pad] = await Promise.all([
+    page.waitForEvent('download'),
+    get('[data-format=stl]').click(),
+  ])
+  assert.equal(pad.suggestedFilename(), 'fixed-pad.stl')
+  await get('#undo').click()
+  await ready()
+  await page.keyboard.press('Escape')
+  await get('[data-view=section]').click()
+  await ready()
 
   // Drill the frame from a section, persist the edit, then reload the immutable view.
   await tool('cut')
@@ -91,6 +119,10 @@ export async function workbench(page) {
   await ready()
 
   // Neither a blank nor a file is sent to the sharing Worker.
+  await get('[data-view=section]').click()
+  await ready()
+  await get('#amount').press('ArrowRight')
+  await ready()
   const posts = []
   page.on('request', request => { if (request.method() === 'POST') posts.push(request.url()) })
   await page.setViewportSize({ width: 320, height: 650 })
@@ -115,6 +147,8 @@ export async function workbench(page) {
   await close()
   assert.equal(await cuts.count(), 1)
   assert.equal(await get('#dim-opening').inputValue(), '36')
+  assert.equal(await get('[data-view=section]').getAttribute('aria-pressed'), 'true')
+  assert.equal(await get('#amount').inputValue(), '51')
   await get('#open').click()
   const input = get('#step-file')
   await input.setInputFiles({ name: 'broken.step', mimeType: 'model/step', buffer: Buffer.from('incomplete') })

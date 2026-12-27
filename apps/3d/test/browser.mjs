@@ -151,6 +151,7 @@ export function build({ box, part }) { part('new', box(10, 82, 20)) }
   })
   await page.locator('#share').click()
   assert.equal(await saved.promise, 201)
+  assert.ok(await page.locator('#open').isDisabled())
   await page.locator('#in').click()
   await notices.scrollIntoViewIfNeeded()
   deliver.resolve()

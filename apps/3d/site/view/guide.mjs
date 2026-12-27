@@ -2,7 +2,7 @@ import { mm } from './inspect.mjs'
 
 const $ = id => document.getElementById(id)
 
-export function guide({ stage, model, design, state, finish }) {
+export function guide({ stage, model, design, state, finish, part, hit }) {
   const { objects, illustrate } = stage.study(model)
   let active = 0
   const sequence = model.instructions ?? model.parts.map(p => [p.id])
@@ -58,6 +58,7 @@ export function guide({ stage, model, design, state, finish }) {
     active = index
     arrange(index)
     const { item, instruction, size } = entries[index]
+    part.value = item.id
     const current = (model.instructions ? 'Step ' : 'Part ') + (index + 1) + ' of ' + entries.length
     $('tool-caption').textContent = current + ' · ' + item.name
     $('step-number').textContent = current
@@ -85,7 +86,7 @@ export function guide({ stage, model, design, state, finish }) {
   window.addEventListener('afterprint', clearPictures)
   $('print-guide').textContent = model.instructions ? 'Print parts list and steps' : 'Print parts list'
   $('print-guide').onclick = () => window.print()
-  show(0)
+  show(Math.max(0, sequence.findIndex(([id]) => id === hit?.id)))
   return {
     pick(hit) {
       const i = sequence.findIndex(([id]) => id === hit?.id)

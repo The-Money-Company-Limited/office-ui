@@ -59,7 +59,7 @@ export function tests({ stage, model, part }) {
     clear()
     $('tool-caption').textContent = (kind === 'drop' ? 'Drop · ' : 'Static load · ') + piece.name
     const scene = isolate()
-    if (!form.matches(':valid')) return
+    if (kind === 'drop' && !form.matches(':valid')) return
     try {
       const options = settings()
       if (kind === 'load') showLoad(scene, options)
@@ -83,6 +83,11 @@ export function tests({ stage, model, part }) {
     update()
   }
 
+  function discardResult() {
+    if ($('result').hidden) clear()
+    else update()
+  }
+
   function solve(event) {
     event.preventDefault()
     if (worker) {
@@ -90,8 +95,7 @@ export function tests({ stage, model, part }) {
       info.textContent = 'Test cancelled.'
       return
     }
-    if ($('result').hidden) clear()
-    else update()
+    discardResult()
     const options = settings()
     const current = worker = new Worker(new URL('../analysis/worker.mjs', import.meta.url), { type: 'module' })
     run.textContent = 'Cancel test'
@@ -133,6 +137,7 @@ export function tests({ stage, model, part }) {
     plot.options[2].textContent = 'Movement ×' + scale
     plot.onchange = () => {
       const factor = plot.value === 'part' ? undefined : plot.value === 'grid' ? 0 : scale
+      $('tool-caption').textContent = (factor ? 'Movement ×' + scale : 'Static load') + ' · ' + piece.name
       showLoad(isolate(), options, result, factor)
       info.textContent = {
         part: 'The colours interpolate cell estimates over the surface. The model stays at its original shape.',
@@ -162,18 +167,22 @@ export function tests({ stage, model, part }) {
   function motion({ frames, fps, impactTime, impactSpeed, settled }) {
     const show = showDrop(isolate(), piece, frames)
     const last = frames.length - 1
+    let shown
     range.max = last
     function seek(index) {
+      if (index === shown) return
+      shown = index
       show(index)
       range.value = index
       fill(range)
       const t = (index / fps).toFixed(2) + ' s'
       $('clock').textContent = t
       range.setAttribute('aria-valuetext', t)
-      play.textContent = index === last ? 'Replay' : animation === undefined ? 'Play' : 'Pause'
+      if (index === last) play.textContent = 'Replay'
     }
     function start() {
       if (animation !== undefined) return pause()
+      play.textContent = 'Pause'
       const first = range.valueAsNumber === last ? 0 : range.valueAsNumber
       const begin = performance.now()
       function tick(time) {
@@ -189,18 +198,17 @@ export function tests({ stage, model, part }) {
     play.onclick = start
     range.oninput = () => { pause(); seek(range.valueAsNumber) }
     seek(0)
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) start()
+    if (!document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) start()
   }
 
-  function visibility() { if (document.hidden) pause() }
+  function visibility() { if (document.hidden && animation !== undefined) pause() }
   document.addEventListener('visibilitychange', visibility)
   part.onchange = () => { choose(part.value); update() }
   drop.onclick = () => mode('drop')
   load.onclick = () => mode('load')
   // Cancel stale calculations immediately. Rebuild the preview once the edit is committed.
-  form.oninput = () => {
-    if ($('result').hidden) clear()
-    else update()
+  form.oninput = event => {
+    if (event.target.tagName !== 'SELECT') discardResult()
   }
   form.onchange = event => {
     if (kind === 'drop' || event.target.tagName === 'SELECT') update()

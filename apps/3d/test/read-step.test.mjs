@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { OcctKernel } from 'occt-wasm'
 import { assemble } from '../site/cad/assembly.mjs'
+import { preview } from '../site/cad/preview.mjs'
 import { readStep } from '../site/cad/read-step.mjs'
 
 test('open a local STEP as editable solids', async t => {
@@ -63,6 +64,13 @@ test('open a local STEP as editable solids', async t => {
     assert.throws(() => open(solid + solid))
     assert.throws(() => open('ISO-10303-21;\nEND-ISO-10303-21;'))
     assert.equal(open(solid).parts.length, 1)
+  })
+
+  await t.test('bounds the combined preview even when the STEP has few faces', () => {
+    const parts = Array.from({ length: 7 }, (_, i) => k.translate(k.makeSphere(100), i * 220, 0, 0))
+    const model = open(k.exportStep(k.makeCompound(parts)))
+    assert.equal(model.parts.length, 7)
+    assert.throws(() => preview(k, model), /triangles/)
   })
 
   await t.test('counts placed instances against the limit even when they share one prototype', () => {

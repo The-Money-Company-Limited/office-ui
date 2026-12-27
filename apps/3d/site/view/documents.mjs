@@ -83,8 +83,8 @@ export function documents(activate, back, message) {
     try {
       const model = await worker.run({ state })
       if (worker !== loading || !dialog.open) return
-      loading = undefined
       activate(design, worker, state, model)
+      loading = undefined
       dialog.close()
     } catch (e) {
       worker.stop()

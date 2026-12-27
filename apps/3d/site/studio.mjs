@@ -77,16 +77,28 @@ function activate(next, prepared) {
   if (prepared) {
     show(prepared)
     ready()
-    stage.home()
+    if (doc !== home) stage.home()
   } else schedule()
+}
+
+function restoreHome() {
+  const prepared = home.parked
+  home.parked = undefined
+  activate(home, prepared)
 }
 
 documents((design, worker, current, prepared) => {
   home.pose = pose()
-  activate({ design, worker, history: { items: [current], index: 0 } }, prepared)
+  home.parked = model
+  try {
+    activate({ design, worker, history: { items: [current], index: 0 } }, prepared)
+  } catch (error) {
+    restoreHome()
+    throw error
+  }
 }, () => {
   doc.worker.stop()
-  activate(home)
+  restoreHome()
 }, message)
 
 function tab() {
@@ -142,7 +154,7 @@ function actions() {
   $('export').disabled = blocked || (busy && valid)
   $('share').disabled = blocked || sharing || !stage || doc !== home
   $('measure').disabled = !valid
-  $('open').disabled = blocked || busy || !stage
+  $('open').disabled = blocked || sharing || busy || !stage
   $('close-file').disabled = busy || !!tool
   $('controls').disabled = busy
   for (const button of tools) {
@@ -172,6 +184,7 @@ function show(data) {
   model = data
   travel()
   inspect.show(model, view)
+  controls?.parts(model.parts)
   if (initial) {
     stage.restore(initial.camera)
     inspect.select({ id: initial.selected, point: initial.point, face: initial.face })
@@ -256,10 +269,12 @@ async function switchTool(name, editIndex) {
       }
     } else beforeTool.full = model
   }
-  tool?.close()
-  const hit = beforeTool.view === 'section' ? { id: beforeTool.selected } : {
-    id: beforeTool.selected, point: beforeTool.point, face: beforeTool.face,
+  const hit = { id: tool ? tool.currentPart() : beforeTool.selected }
+  if (!tool && beforeTool.view !== 'section') {
+    hit.point = beforeTool.point
+    hit.face = beforeTool.face
   }
+  tool?.close()
   tool = workspace(name, { stage, model: beforeTool.full, design: doc.design, state, hit,
     message, existing: state.cuts[editIndex], apply: cut => applyCut(cut, editIndex), finish: () => switchTool('design') })
   actions()
@@ -279,12 +294,15 @@ async function applyCut(cut, index = state.cuts.length) {
     return
   }
   busy = false
+  initial = { camera: stage.pose(), selected: cut.part }
   tool.close()
   tool = beforeTool = undefined
   workspace('design', { model })
   view = 'assembled'
   amount = 1
   controls.edit(next)
+  await task
+  tools[0].focus({ preventScroll: true })
 }
 
 document.addEventListener('keydown', event => {
@@ -333,13 +351,15 @@ function snapshot() {
 
 $('share').onclick = async () => {
   const requested = state
-  sharing = $('share').disabled = true
+  sharing = true
+  actions()
   message()
   try {
     if (busy) await task
     if (!valid || busy || requested !== state || controls.hasDraft() || tool || doc !== home) return
     const stateText = snapshot()
     const url = await saveView(stateText)
+    if (document.querySelector('dialog[open]')) return
     if (!valid || busy || controls.hasDraft() || tool || doc !== home || stateText !== snapshot()) {
       message('The view changed while saving. Share again to get a link to this view.')
       return

@@ -86,7 +86,8 @@ export function assemble(k, { build, title, fields, instructions }, values, cuts
   if (instructions !== undefined) {
     const remaining = new Set(ids)
     if (!Array.isArray(instructions) || instructions.length !== parts.length ||
-        !instructions.every(row => Array.isArray(row) && row.length === 2 && remaining.delete(row[0]) && printable(row[1]))) {
+        !instructions.every(row => Array.isArray(row) && row.length === 2 && remaining.delete(row[0]) && printable(row[1])) ||
+        remaining.size) {
       throw Error('Give each part exactly one [id, instruction] in assembly order.')
     }
   }

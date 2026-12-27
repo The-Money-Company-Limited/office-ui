@@ -8,6 +8,7 @@ export function preview(k, assembly, fraction) {
       { x: bounds.xmin - 1, y: cut, z: bounds.zmin - 1 },
       { x: bounds.xmax + 1, y: bounds.ymax + 1, z: bounds.zmax + 1 }
     )
+    let vertices = 0, triangles = 0
     const pieces = parts.map(({ shape, ...part }) => {
       const b = part.bounds
       if (box !== null) {
@@ -15,7 +16,14 @@ export function preview(k, assembly, fraction) {
         if (b.ymin < cut) shape = k.common(shape, box)
         if (!k.subShapeCount(shape, 'solid')) return part
       }
-      return { ...part, mesh: tessellate(k, shape) }
+      const mesh = tessellate(k, shape)
+      vertices += mesh.positions.length / 3
+      triangles += mesh.indices.length / 3
+      // Bound edge construction on the UI thread, even for a file with few curved faces.
+      if (vertices > 250000 || triangles > 200000) {
+        throw Error('The preview exceeds 250,000 vertices or 200,000 triangles. Simplify curved details or open fewer parts.')
+      }
+      return { ...part, mesh }
     })
     return { parts: pieces, bounds, measurements, bed, cut, instructions }
   } finally {

@@ -26,8 +26,8 @@ export function cutter({ stage, model, part, hit, existing, apply, message }) {
       input.labels[0].firstElementChild.textContent = key.toUpperCase() + ' offset'
       const span = length(key)
       const n = point ? point['xyz'.indexOf(key)] - stock[key + 'min'] : span / 2
-      input.max = Math.ceil(span * 10000) / 10000
-      input.value = offset ?? fixed(Math.min(Math.max(n, 0), span))
+      input.max = span
+      input.value = offset ?? Math.min(Math.max(fixed(n), 0), span)
     }
     update()
   }

@@ -11,6 +11,7 @@ export function fill(input) {
 export function dimensions({ fields, defaults }, history, update, refresh, editCut) {
   let current = history.items[history.index]
   const controls = new Map()
+  let partNames = new Map()
   $('inputs').replaceChildren()
   $('inputs').onsubmit = event => event.preventDefault()
   $('settings').hidden = false
@@ -65,14 +66,20 @@ export function dimensions({ fields, defaults }, history, update, refresh, editC
       const label = document.createElement('button')
       const size = cut.diameter ? 'Ø' + mm(cut.diameter) : cut.width + ' × ' + mm(cut.height)
       label.dataset.edit = index
-      label.textContent = size + ' · ' + cut.part
-      label.title = 'Edit cut along ' + cut.axis.toUpperCase() + ' at ' + cut.u + ', ' + cut.v + ' mm'
-      label.setAttribute('aria-label', 'Edit cut ' + (index + 1) + ', ' + label.textContent)
+      const name = partNames.get(cut.part) ?? cut.part
+      const axes = 'xyz'.replace(cut.axis, '').toUpperCase()
+      const at = axes[0] + ' ' + mm(cut.u) + ' · ' + axes[1] + ' ' + mm(cut.v)
+      const description = document.createElement('span')
+      const offsets = document.createElement('small')
+      offsets.textContent = at
+      description.append(size + ' · ' + name, offsets)
+      label.append(description)
+      label.setAttribute('aria-label', 'Edit cut ' + (index + 1) + ' on ' + name + ', ' + size + ', ' + at)
       label.onclick = () => editCut(index)
       const remove = document.createElement('button')
       remove.type = 'button'
       remove.dataset.remove = index
-      remove.setAttribute('aria-label', 'Remove cut ' + (index + 1) + ' on ' + cut.part)
+      remove.setAttribute('aria-label', 'Remove cut ' + (index + 1) + ' on ' + name + ', ' + at)
       remove.textContent = '×'
       remove.onclick = () => edit({ ...current, cuts: current.cuts.filter((_, i) => i !== index) })
       item.append(label, remove)
@@ -134,6 +141,11 @@ export function dimensions({ fields, defaults }, history, update, refresh, editC
   buttons()
   return {
     edit,
+    parts(items) {
+      if (items.every(p => partNames.get(p.id) === p.name)) return
+      partNames = new Map(items.map(p => [p.id, p.name]))
+      listCuts()
+    },
     hasDraft: () => fields.some(({ key }) => controls.get(key).field.valueAsNumber !== current.values[key]),
   }
 }

@@ -132,7 +132,7 @@
           </form>
           <div id="result" hidden>
             <div id="playback">
-              <div class="row"><button id="play">Play</button><input type="range" id="time" min="0" value="0" step="1" aria-label="Drop time"><output for="time" id="clock"></output></div>
+              <div class="row"><button id="play">Play</button><input type="range" id="time" min="0" value="0" step="1" aria-label="Drop time"><span id="clock"></span></div>
             </div>
             <div id="legend" hidden>von Mises stress · MPa<div class="ramp"></div><div class="row"><span>0</span><span id="peak"></span></div>
               <label class="select-line">Show<select id="plot">
@@ -180,7 +180,7 @@
   <div id="open-choices">
     <p>Work in this tab and export your changes. The file stays on this device. Your published design stays open behind it.</p>
     <button class="outline" id="choose-step">Open STEP file</button>
-    <p>Or drop a .step or .stp file onto the model. Up to 8 MiB, 32 solids and 4,096 faces. Export closed solids in one file. Overlapping parts need separate files.</p>
+    <p>Or drop a .step or .stp file onto the model. Up to 8 MiB, 32 solids and 4,096 faces. Export closed solids in one file. Separate overlaps and simplify dense meshes before opening.</p>
     <h3>Start from a blank</h3>
     <div id="blanks">
       <button data-blank="plate"><svg viewBox="0 0 40 34"><path d="m2 17 13-10 23 7-13 10zM2 17v4l23 7 13-10v-4M25 24v4"/></svg>Plate</button>

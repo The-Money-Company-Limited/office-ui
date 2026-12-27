@@ -77,7 +77,7 @@ function openDocument(k, data) {
   const source = new TextDecoder().decode(data).trim()
   const end = 'END-ISO-10303-21;'
   if (!source.startsWith('ISO-10303-21;') || !source.endsWith(end) ||
-      source.indexOf(end) !== source.length - end.length || source.includes('\0')) {
+      source.slice(0, -end.length).includes(end) || source.includes('\0')) {
     throw Error('Choose one complete STEP file with a .step or .stp extension.')
   }
   try {
