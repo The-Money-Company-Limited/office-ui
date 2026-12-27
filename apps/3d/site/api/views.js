@@ -35,6 +35,7 @@ export class Design extends DurableObject {
 
     const bytes = crypto.getRandomValues(new Uint8Array(16))
     const id = btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
+    // Issue the insert and first alarm before yielding so storage commits them together.
     this.sql.exec('INSERT INTO views (id, expires, data) VALUES (?, ?, ?)', id, expires, JSON.stringify(view))
     if (!count) await this.ctx.storage.setAlarm(expires)
     return { id }

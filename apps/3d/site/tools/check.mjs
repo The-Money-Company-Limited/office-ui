@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, relative, resolve, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { kernelURL, loadKernel } from '../cad/kernel.mjs'
@@ -18,9 +18,19 @@ if (process.argv.length > 4 || (extra && extra !== 'views.svg' && !/^[a-z][a-z0-
   throw Error('Use node tools/check.mjs OUTPUT [views.svg or PART.stl].')
 }
 const output = process.argv[2] ? resolve(process.argv[2]) : await mkdtemp(join(tmpdir(), '3d-exports-'))
+// Reject even a missing path through a symlink into the site before creating directories.
+let parent = output
+while (true) {
+  try {
+    outside(await realpath(parent))
+    break
+  } catch (error) {
+    if (error.code !== 'ENOENT' || parent === dirname(parent)) throw error
+    parent = dirname(parent)
+  }
+}
 await mkdir(output, { recursive: true })
-const path = relative(site, await realpath(output))
-if (path !== '..' && !path.startsWith('..' + sep)) throw Error('Write exports outside the site, e.g. node tools/check.mjs ..')
+outside(await realpath(output))
 const cache = join(site, 'preview.gz')
 await rm(cache, { force: true })
 await rm(join(site, 'views.png'), { force: true })
@@ -73,6 +83,11 @@ try {
   process.exitCode = 1
 } finally {
   k[Symbol.dispose]()
+}
+
+function outside(folder) {
+  const path = relative(site, folder)
+  if (path !== '..' && !path.startsWith('..' + sep)) throw Error('Write exports outside the site, e.g. node tools/check.mjs ..')
 }
 
 function compact(_, value) {

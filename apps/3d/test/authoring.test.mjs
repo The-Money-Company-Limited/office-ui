@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -34,6 +34,20 @@ test('author a new design in a standalone copy', async t => {
     await writeFile(join(site, 'model.mjs'), source)
     await run(process.execPath, ['tools/check.mjs', output, ...formats], { cwd: site })
   }
+
+  await t.test('refuses to overwrite a populated staging directory', async () => {
+    const prior = await readFile(join(site, 'model.mjs'))
+    await assert.rejects(run(process.execPath, ['stage.mjs', site], { cwd: new URL('../', import.meta.url) }), { code: 1 })
+    assert.deepEqual(await readFile(join(site, 'model.mjs')), prior)
+  })
+  await t.test('rejects new export directories inside the site, including symlinks', async () => {
+    const alias = join(dir, 'alias')
+    await symlink(site, alias, 'dir')
+    for (const parent of [site, alias]) {
+      await assert.rejects(check(recipe, join(parent, 'do-not-create', 'exports')), { code: 1 })
+      await assert.rejects(readdir(join(site, 'do-not-create')), { code: 'ENOENT' })
+    }
+  })
 
   await t.test('keeps 0.25 mm clearance in STEP and lays the pin on its side in 3MF', async t => {
     const output = join(dir, 'exports')
@@ -115,6 +129,13 @@ export function build({ k, move, cylinder, part }) {
   })
 
   for (const [name, source, output] of [
+    ['an off-grid value', pinAndPlate(0.00000001, -0.25, 0.25), join(dir, 'between')],
+    ['a blank control label', recipe.replace('Pin offset', '  '), join(dir, 'label')],
+    ['a non-finite profile coordinate', `
+export const title = 'Broken profile'
+export const dimensions = {}
+export function build({ prism, part }) { part('plate', prism([[0, 0], [2, 0], [NaN, 3]], 5)) }
+`, join(dir, 'profile')],
     ['a negative length', recipe.replace('box(12.5', 'box(-12.5'), join(dir, 'negative')],
     ['overlapping material at the default', pinAndPlate(1, -8, 8), join(dir, 'clash')],
     ['overlap only at the upper limit', pinAndPlate(0, -0.25, 0.5), join(dir, 'limit')],

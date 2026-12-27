@@ -28,12 +28,28 @@ try {
   assert.ok(await page.locator('#share').isDisabled())
   assert.ok(await page.locator('#export').isDisabled())
 
-  // Republish before the first edit starts the worker. This tab must keep its original design.
+  // Republish before the first export starts the worker. This tab must keep its original design.
   await writeFile(join(servedir, 'model.mjs'), `
 export const title = 'Next design'
 export const dimensions = {}
 export function build({ box, part }) { part('new', box(10, 82, 20)) }
 `)
+  await opening.press('Escape')
+  const downloads = []
+  page.on('download', file => downloads.push(file.suggestedFilename()))
+  const kernel = new Promise(resolve => page.route('**/kernel.gz', resolve, { times: 1 }))
+  await page.locator('#export').click()
+  await page.locator('[data-format=step]').click()
+  const request = await kernel
+  await opening.fill('30')
+  await opening.press('Enter')
+  await request.continue()
+  await page.locator('#readings').getByText('30 mm', { exact: true }).waitFor()
+  assert.ok(await page.locator('#notice').isVisible())
+  assert.deepEqual(downloads, [])
+  await page.locator('#undo').click()
+  await page.locator('#readings').getByText('24 mm', { exact: true }).waitFor()
+
   await opening.fill('36')
   await page.locator('#export').click()
   const [drawing] = await Promise.all([

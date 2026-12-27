@@ -129,7 +129,9 @@ async function processJobs() {
     try {
       const data = await run(next)
       if (next.format) {
-        download(data, next.format)
+        if (next.values !== values || $('inputs').matches(':invalid')) {
+          message('The dimensions changed. Export again to use the new values.')
+        } else download(data, next.format)
       } else if (!job) {
         const first = !model
         const previous = cache?.solid ?? model

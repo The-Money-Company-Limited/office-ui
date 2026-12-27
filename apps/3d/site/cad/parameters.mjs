@@ -15,7 +15,7 @@ function field([key, spec]) {
   }
   if (!Array.isArray(spec)) throw Error(key + ' needs [label, value, min, max, step].')
   const [label, value, min, max, step] = spec
-  if (!label || typeof label !== 'string' || ![min, max, step, value].every(Number.isFinite)
+  if (typeof label !== 'string' || !label.trim() || ![min, max, step, value].every(Number.isFinite)
       || min >= max || value < min || value > max || step <= 0 || step > max - min) {
     throw Error(key + ' needs a label, an initial value in range and a positive step.')
   }
@@ -26,8 +26,10 @@ function field([key, spec]) {
 }
 
 function onStep(n, min, step) {
-  const ticks = (n - min) / step
-  return Math.abs(ticks - Math.round(ticks)) < 1e-7
+  const ticks = Math.round((n - min) / step)
+  const offset = ticks * step
+  const tolerance = 8 * Number.EPSILON * Math.max(Math.abs(n), Math.abs(min), Math.abs(offset))
+  return Number.isSafeInteger(ticks) && Math.abs(n - (min + offset)) <= tolerance
 }
 
 export function validate(fields, values) {

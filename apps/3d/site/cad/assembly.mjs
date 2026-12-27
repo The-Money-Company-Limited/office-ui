@@ -22,7 +22,7 @@ export function assemble(k, { build, title, fields }, values) {
       print = [0, 0, 0],
       explode, slide,
     } = options
-    if (!name || typeof name !== 'string' || !/^#[a-f\d]{6}$/i.test(color)) {
+    if (typeof name !== 'string' || !name.trim() || !/^#[a-f\d]{6}$/i.test(color)) {
       throw Error('Give ' + id + ' a name and a six-digit hex color.')
     }
     if (!vector(print) || (explode !== undefined && !vector(explode))) {
@@ -51,7 +51,7 @@ export function assemble(k, { build, title, fields }, values) {
   }
 
   function measure(label, mm) {
-    if (!label || typeof label !== 'string' || !Number.isFinite(mm)) {
+    if (typeof label !== 'string' || !label.trim() || !Number.isFinite(mm)) {
       throw Error('A measurement needs a label and a finite length in mm.')
     }
     measurements.push([label, mm])

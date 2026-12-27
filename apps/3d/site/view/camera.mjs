@@ -18,7 +18,7 @@ export function orbit(canvas, draw) {
   controls.maxZoom = 6
   controls.rotateSpeed = 0.75
   controls.zoomSpeed = 0.7
-  controls.addEventListener('change', draw)
+  controls.addEventListener('change', fit)
   let bounds = new T.Box3(), mode
 
   function orient(unit) {
@@ -32,14 +32,16 @@ export function orbit(canvas, draw) {
 
   function fit() {
     if (bounds.isEmpty()) return
-    // Fit the canonical projection so a shared camera has the same zoom on any aspect ratio.
+    // Keep a steady scale while orbiting until the projected part would leave the frame.
     const size = bounds.getSize(new T.Vector3())
-    const forward = presets[mode]
-    const right = camera.up.clone().cross(forward).normalize()
-    const up = forward.clone().cross(right).normalize()
-    const extent = axis => Math.abs(size.x * axis.x) + Math.abs(size.y * axis.y) + Math.abs(size.z * axis.z)
     const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)
-    const height = 0.62 * Math.max(extent(up), extent(right) / aspect, size.length() * 0.42)
+    const extent = axis => Math.abs(size.x * axis.x) + Math.abs(size.y * axis.y) + Math.abs(size.z * axis.z)
+    function projected(forward) {
+      const right = camera.up.clone().cross(forward).normalize()
+      const up = forward.clone().cross(right).normalize()
+      return Math.max(extent(up), extent(right) / aspect)
+    }
+    const height = Math.max(0.62 * projected(presets[mode]), 0.54 * projected(direction()), size.length() * 0.26)
     camera.left = -(camera.right = height * aspect)
     camera.bottom = -(camera.top = height)
     camera.updateProjectionMatrix()

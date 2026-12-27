@@ -1,6 +1,6 @@
 // Ship one self-contained, editable site. Only this build needs npm packages.
 import { build } from 'esbuild'
-import { copyFile, cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { copyFile, cp, mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -12,6 +12,8 @@ const vendor = join(destination, 'vendor')
 const notices = join(vendor, 'licenses')
 const occt = join(here, 'node_modules/occt-wasm')
 
+await mkdir(destination, { recursive: true })
+if ((await readdir(destination)).length) throw Error('Stage the template in an empty directory.')
 await cp(join(here, 'site'), destination, { recursive: true })
 await mkdir(notices, { recursive: true })
 await Promise.all([

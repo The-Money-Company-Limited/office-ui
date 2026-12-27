@@ -6,9 +6,13 @@ const axes = ['x', 'y', 'z']
 // Pack footprints in rows. The preview and the manufacturing exports use these exact placements.
 export function plate(k, parts) {
   const rows = parts.map(part => {
-    const shape = orient(k, part)
-    const bounds = k.getBoundingBox(shape)
-    return { part, bounds, width: bounds.xmax - bounds.xmin, depth: bounds.ymax - bounds.ymin }
+    const mark = k.checkpoint()
+    try {
+      const bounds = k.getBoundingBox(orient(k, part))
+      return { part, bounds, width: bounds.xmax - bounds.xmin, depth: bounds.ymax - bounds.ymin }
+    } finally {
+      k.releaseSince(mark)
+    }
   })
   rows.sort((a, b) => b.depth - a.depth)
   const area = rows.reduce((sum, box) => sum + (box.width + gap) * (box.depth + gap), 0)

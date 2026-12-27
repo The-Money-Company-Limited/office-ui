@@ -9,12 +9,16 @@ const point = ([x, y, z = 0]) => ({ x, y, z })
 // The model and plate layout use the same right-handed, Z-up frame.
 export function rotate(k, shape, axis, degrees, center = [0, 0, 0]) {
   if (!Object.hasOwn(directions, axis)) throw Error('Choose the x, y or z axis.')
+  if (!Number.isFinite(degrees) || !Array.isArray(center) || ![2, 3].includes(center.length) || !center.every(Number.isFinite)) {
+    throw Error('Rotate by an angle in degrees around a point [x, y, z].')
+  }
   const line = { direction: directions[axis], point: point(center) }
   return k.rotate(shape, line, degrees * Math.PI / 180)
 }
 
 export function shapes(k) {
   function move(body, x, y, z) {
+    if (![x, y, z].every(Number.isFinite)) throw Error('Move by finite distances along x, y and z.')
     return k.translate(body, x, y, z)
   }
 
@@ -50,7 +54,10 @@ export function shapes(k) {
 
   function prism(outline, height, z = 0) {
     if (!Number.isFinite(height) || height <= 0) throw Error('A prism needs a positive height.')
-    if (outline.length < 3) throw Error('A profile needs at least three corners.')
+    if (!Array.isArray(outline) || outline.length < 3 || !Number.isFinite(z) ||
+        !outline.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))) {
+      throw Error('A profile needs at least three [x, y] corners and a finite starting height.')
+    }
     const corners = outline.map(([x, y]) => ({ x, y, z }))
     const lines = corners.map((a, i) => k.makeLineEdge(a, corners[(i + 1) % corners.length]))
     return k.extrude(k.makeFace(k.makeWire(lines)), 0, 0, height)
