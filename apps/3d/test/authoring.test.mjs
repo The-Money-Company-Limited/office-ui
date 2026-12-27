@@ -89,6 +89,25 @@ test('author a new design in a standalone copy', async t => {
     assert.deepEqual(await readFile(join(site, 'views.png')), png)
   })
 
+  await t.test('a failed rerun preserves earlier exports away from the delivery paths', async () => {
+    const output = join(dir, 'exports')
+    const original = await readFile(join(output, 'result.step'))
+    await assert.rejects(check(pinAndPlate(1, -8, 8), output, 'views.svg'), { code: 1 })
+    const files = await readdir(output)
+    assert.equal(files.length, 1)
+    const backup = join(output, files[0])
+    assert.deepEqual(await readFile(join(backup, 'result.step')), original)
+    assert.deepEqual((await readdir(backup)).sort(), ['result.3mf', 'result.step', 'views.png', 'views.svg'])
+  })
+
+  await t.test('an export symlink cannot overwrite the model', async () => {
+    const output = join(dir, 'linked')
+    await mkdir(output)
+    await symlink(join(site, 'model.mjs'), join(output, 'result.step'))
+    await assert.rejects(check(recipe, output), { code: 1 })
+    assert.equal(await readFile(join(site, 'model.mjs'), 'utf8'), recipe)
+  })
+
   await t.test('prints sphere poles, cone tips and a horizontal roller on the bed', async () => {
     const output = join(dir, 'round')
     await check(`
@@ -137,6 +156,13 @@ export const dimensions = {}
 export function build({ prism, part }) { part('plate', prism([[0, 0], [2, 0], [NaN, 3]], 5)) }
 `, join(dir, 'profile')],
     ['a negative length', recipe.replace('box(12.5', 'box(-12.5'), join(dir, 'negative')],
+    ['coincident micrometre solids', `
+export const title = 'Tiny'
+export const dimensions = {}
+export function build({ box, part }) {
+  part('top', box(0.001, 0.001, 0.001))
+  part('bottom', box(0.001, 0.001, 0.001))
+}`, join(dir, 'tiny')],
     ['overlapping material at the default', pinAndPlate(1, -8, 8), join(dir, 'clash')],
     ['overlap only at the upper limit', pinAndPlate(0, -0.25, 0.5), join(dir, 'limit')],
     ['exports inside the site', recipe, join(site, 'exports')],

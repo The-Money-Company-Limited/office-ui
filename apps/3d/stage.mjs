@@ -17,6 +17,20 @@ if ((await readdir(destination)).length) throw Error('Stage the template in an e
 await cp(join(here, 'site'), destination, { recursive: true })
 await mkdir(notices, { recursive: true })
 await Promise.all([
+  // The checker prefixes this bundle with the checked model's data. No CAD code runs at the edge.
+  build({
+    stdin: {
+      contents: `import { Design, serve } from './views.mjs'
+        export { Design }
+        export default { fetch: (request, env) => serve(request, env, checkedModel) }`,
+      resolveDir: here,
+    },
+    platform: 'neutral',
+    external: ['cloudflare:workers'],
+    format: 'esm',
+    bundle: true,
+    outfile: join(destination, 'tools/views.txt'),
+  }),
   bundle('display', `
     export {
       Box3, BufferGeometry, CanvasTexture, Color, DirectionalLight, EdgesGeometry, Float32BufferAttribute,

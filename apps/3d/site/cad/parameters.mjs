@@ -37,7 +37,7 @@ export function validate(fields, values) {
     throw Error('Use exactly the dimensions in this model.')
   }
   for (const { key, label, min, max, step } of fields) {
-    const n = values[key]
+    const n = Object.hasOwn(values, key) ? values[key] : undefined
     if (!Number.isFinite(n) || n < min || n > max || !onStep(n, min, step)) {
       throw Error(label + ' must be between ' + min + ' and ' + max + ' mm in steps of ' + step + ' mm.')
     }

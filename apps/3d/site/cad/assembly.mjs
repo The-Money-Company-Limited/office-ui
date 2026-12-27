@@ -76,7 +76,8 @@ function checkFit(k, a, b) {
   const intersection = k.common(a.shape, b.shape)
   if (!k.subShapeCount(intersection, 'solid')) return
   const overlap = k.getVolume(intersection)
-  if (!Number.isFinite(overlap) || Math.abs(overlap) > 1e-6) {
+  const tolerance = Math.min(1e-6, Math.min(a.volume, b.volume) * 1e-8)
+  if (!Number.isFinite(overlap) || Math.abs(overlap) > tolerance) {
     throw Error(a.name + ' and ' + b.name + ' overlap. Check the dimensions where they meet.')
   }
 }

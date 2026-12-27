@@ -1,17 +1,39 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
-import test from 'node:test'
+import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test, { after, before } from 'node:test'
+import { promisify } from 'node:util'
 import { Miniflare } from 'miniflare'
 
-const site = new URL('../site/', import.meta.url)
-const declaration = JSON.parse(await readFile(new URL('cool.json', site), 'utf8'))
-const contents = await readFile(new URL(declaration.functions, site), 'utf8')
-const [name] = declaration.objects
+const run = promisify(execFile)
+const dir = await mkdtemp(join(tmpdir(), '3d-views-'))
+const site = join(dir, 'site')
+const recipe = `
+export const title = 'Lid'
+export const dimensions = { outerDiameter: ['Diameter', 32, 24, 40, 1], wall: ['Wall', 1.5, 1, 2, 0.25] }
+export function build({ cylinder, part }, { outerDiameter, wall }) {
+  part('lid-1', cylinder(outerDiameter / 2, wall))
+}
+`
+let name, contents
+before(async () => {
+  await run(process.execPath, ['stage.mjs', site], { cwd: new URL('../', import.meta.url) })
+  await writeFile(join(site, 'model.mjs'), recipe)
+  await run(process.execPath, ['tools/check.mjs', dir], { cwd: site })
+  const declaration = JSON.parse(await readFile(join(site, 'cool.json'), 'utf8'))
+  name = declaration.objects[0]
+  contents = await readFile(join(site, declaration.functions), 'utf8')
+})
+after(() => rm(dir, { recursive: true, force: true }))
+
 const origin = 'https://cad.test'
 const views = origin + '/api/views'
 const view = {
-  model: 'a'.repeat(64), values: { outerDiameter: 32, wall: 1.5 }, view: 'section',
-  camera: [0, -0.6, 0.8, 1.3], selected: 'lid-1', point: [0, 2, 4], face: 7, amount: 0.5,
+  model: createHash('sha256').update(recipe).digest('hex'), values: { outerDiameter: 32, wall: 1.5 }, view: 'section',
+  camera: [0, -0.6, 0.8, 1.3], selected: 'lid-1', point: [0, 2, 1.5], face: 1, amount: 0.5,
 }
 
 function start(t, mode = 'live') {
@@ -58,6 +80,8 @@ test('rejects foreign origins, invalid values, arbitrary content and oversized s
   assert.equal((await post(worker, body, { origin, 'content-type': 'text/plain' })).status, 415)
   assert.equal((await post(worker, 'broken')).status, 400)
   for (const patch of [
+    { model: 'b'.repeat(64) }, { values: {} }, { values: { ...view.values, wall: 1.6 } },
+    { values: { ...view.values, outerDiameter: 50 } }, { selected: 'missing' }, { view: 'exploded' },
     { model: 'a' }, { view: 'hidden' }, { amount: 2 }, { code: 'file' }, { values: [] },
     { values: { width: '1' } }, { values: { constructor: 0 } }, { values: { 'bad name': 3 } },
     { values: Object.fromEntries(Array.from({ length: 25 }, (_, i) => ['d' + i, i])) },
@@ -88,6 +112,8 @@ test('concurrent saves share a write limit and leave earlier links readable', as
   assert.ok(Number(limited.headers.get('retry-after')) > 0)
   const ids = await Promise.all(accepted.map(async r => (await r.json()).id))
   assert.equal(new Set(ids).size, ids.length)
+  const other = await post(worker, JSON.stringify(view), { origin, 'content-type': 'application/json', 'x-real-ip': '192.0.2.85' })
+  assert.equal(other.status, 201)
   assert.deepEqual(await (await worker.dispatchFetch(views + '/' + ids[0])).json(), view)
 })
 

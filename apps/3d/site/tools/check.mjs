@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 // Run inside an editable Cool 3D copy. Nothing in this directory needs npm install.
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { dirname, join, relative, resolve, sep } from 'node:path'
+import { mkdir, readFile, realpath, rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { kernelURL, loadKernel } from '../cad/kernel.mjs'
@@ -11,26 +10,19 @@ import { design } from '../cad/parameters.mjs'
 import { assemble } from '../cad/assembly.mjs'
 import { preview } from '../cad/preview.mjs'
 import { exportFile } from '../cad/export.mjs'
+import { prepareExports, writeNew } from './exports.mjs'
 
 const site = await realpath(fileURLToPath(new URL('..', import.meta.url)))
 const extra = process.argv[3]
 if (process.argv.length > 4 || (extra && extra !== 'views.svg' && !/^[a-z][a-z0-9-]{0,63}\.stl$/.test(extra))) {
   throw Error('Use node tools/check.mjs OUTPUT [views.svg or PART.stl].')
 }
-const output = process.argv[2] ? resolve(process.argv[2]) : await mkdtemp(join(tmpdir(), '3d-exports-'))
-// Reject even a missing path through a symlink into the site before creating directories.
-let parent = output
-while (true) {
-  try {
-    outside(await realpath(parent))
-    break
-  } catch (error) {
-    if (error.code !== 'ENOENT' || parent === dirname(parent)) throw error
-    parent = dirname(parent)
-  }
-}
-await mkdir(output, { recursive: true })
-outside(await realpath(output))
+const output = await prepareExports(site, process.argv[2], extra)
+const api = join(site, 'api')
+await mkdir(api, { recursive: true })
+if (await realpath(api) !== api) throw Error('Keep the api directory inside the design folder.')
+const service = join(api, 'views.js')
+await rm(service, { force: true })
 const cache = join(site, 'preview.gz')
 await rm(cache, { force: true })
 await rm(join(site, 'views.png'), { force: true })
@@ -68,13 +60,19 @@ try {
       lengths(variant)
     }
   }
+  const checked = {
+    hash, parts: parts.map(p => p.id),
+    fields: fields.map(({ key, min, max, step }) => ({ key, min, max, step })),
+  }
+  const worker = await readFile(join(site, 'tools/views.txt'), 'utf8')
   await Promise.all([
-    extra && writeFile(join(output, extra), additional),
-    writeFile(join(output, 'result.step'), step),
-    writeFile(join(output, 'result.3mf'), print),
-    writeFile(join(output, 'views.png'), drawing),
-    writeFile(join(site, 'views.png'), drawing),
-    writeFile(cache, data),
+    writeNew(service, 'const checkedModel = ' + JSON.stringify(checked) + '\n' + worker),
+    extra && writeNew(join(output, extra), additional),
+    writeNew(join(output, 'result.step'), step),
+    writeNew(join(output, 'result.3mf'), print),
+    writeNew(join(output, 'views.png'), drawing),
+    writeNew(join(site, 'views.png'), drawing),
+    writeNew(cache, data),
   ])
   console.log('Valid solids, no overlaps. Default STEP reopened. Print meshes closed at default and individual limits.')
   console.log('Updated preview.gz. Exports and views.png in', output)
@@ -83,11 +81,6 @@ try {
   process.exitCode = 1
 } finally {
   k[Symbol.dispose]()
-}
-
-function outside(folder) {
-  const path = relative(site, folder)
-  if (path !== '..' && !path.startsWith('..' + sep)) throw Error('Write exports outside the site, e.g. node tools/check.mjs ..')
 }
 
 function compact(_, value) {
