@@ -83,22 +83,37 @@ export function stl(k, part) {
 
 const xml = '<?xml version="1.0" encoding="UTF-8"?>'
 const entries = {
-  '[Content_Types].xml': strToU8(xml + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>'),
+  '[Content_Types].xml': strToU8(xml + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="config" ContentType="application/xml"/></Types>'),
   '_rels/.rels': strToU8(xml + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="r1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>'),
 }
 
+// PrusaSlicer reads object settings by 3MF id and a zero-based, inclusive range of faces.
+// Leave unrequested supports and all printer settings under the slicer's control.
+function slicerObject(id, name, count, supports) {
+  const settings = supports === 'auto'
+    ? '<metadata type="object" key="support_material" value="1"/><metadata type="object" key="support_material_auto" value="1"/>'
+    : ''
+  return `<object id="${id}"><metadata type="object" key="name" value="${name}"/>${settings}` +
+    `<volume firstid="0" lastid="${count - 1}"><metadata type="volume" key="name" value="${name}"/></volume></object>`
+}
+
 export function print3mf(k, { parts, bed }) {
-  const build = [], objects = []
+  const build = [], objects = [], settings = []
   parts.forEach((part, index) => {
     const { vertices, triangles } = mesh(k, part)
     const id = index + 1
     const points = vertices.map(([x, y, z]) => `<vertex x="${x}" y="${y}" z="${z}"/>`).join('')
     const faces = triangles.map(({ tri: [a, b, c] }) => `<triangle v1="${a}" v2="${b}" v3="${c}"/>`).join('')
     const name = part.name.replace(/[&<>"]/g, key => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[key])
+    settings.push(slicerObject(id, name, triangles.length, part.supports))
     objects.push(`<object id="${id}" type="model" name="${name}"><mesh><vertices>${points}</vertices><triangles>${faces}</triangles></mesh></object>`)
     build.push(`<item objectid="${id}" transform="1 0 0 0 1 0 0 0 1 ${bed.width / 2 + 4} ${bed.depth / 2 + 4} 0"/>`)
   })
   const source = xml + '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">' +
     '<resources>' + objects.join('') + '</resources><build>' + build.join('') + '</build></model>'
-  return zipSync({ ...entries, '3D/3dmodel.model': strToU8(source) })
+  return zipSync({
+    ...entries,
+    '3D/3dmodel.model': strToU8(source),
+    'Metadata/Slic3r_PE_model.config': strToU8(xml + '<config>' + settings.join('') + '</config>'),
+  })
 }
