@@ -21,7 +21,6 @@ dialog p:last-child { margin-bottom: 0; font-size: 13px; color: var(--ink) }
 dialog .row { gap: 10px; font-size: 13px; justify-content: space-between }
 #link input { flex: 1; min-width: 0; height: 34px; border: 1px solid var(--border); border-radius: 7px; padding: 0 8px }
 #print-options { width: min(470px, 94vw); padding: clamp(16px, 5vw, 24px) }
-#print-title { outline: none }
 #print-list { max-height: min(42dvh, 390px); overflow: auto; scroll-padding-top: 36px; border-block: 1px solid var(--border) }
 #print-list table { table-layout: fixed; width: 100%; border-spacing: 0; font-size: 13px }
 #print-list th { padding: 5px; font-weight: 510; text-align: left; overflow-wrap: anywhere }
