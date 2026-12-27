@@ -2,13 +2,19 @@ import { Vector3 } from '../vendor/display.mjs'
 
 const $ = id => document.getElementById(id)
 const volume = new Intl.NumberFormat('en', { maximumFractionDigits: 2 })
-export const mm = n => +n.toFixed(3) + ' mm'
-const size = b => ['x', 'y', 'z'].map(axis => +((b[axis + 'max'] - b[axis + 'min']).toFixed(2))).join(' × ') + ' mm'
+function length(n) {
+  if (n !== 0 && Math.abs(n) < 0.001) return n > 0 ? '<0.001' : '>−0.001'
+  return +n.toFixed(3)
+}
+
+export const mm = n => length(n) + ' mm'
+const size = b => ['x', 'y', 'z'].map(axis => length(b[axis + 'max'] - b[axis + 'min'])).join(' × ') + ' mm'
 
 export function inspector(stage) {
   let model, mode, selected, markers = [], measuring = false
 
   function show(next, view) {
+    const pin = next === model && !measuring ? markers[0] : undefined
     model = next
     mode = view
     const { parts, bounds, measurements, bed } = model
@@ -36,7 +42,7 @@ export function inspector(stage) {
     }
     const rows = [['Overall', size(bounds)]]
     if (view === 'print') {
-      rows.push(['Plate with margin', [bed.width + 8, bed.depth + 8].map(n => +n.toFixed(2)).join(' × ') + ' mm'])
+      rows.push(['Plate with margin', [bed.width + 8, bed.depth + 8].map(length).join(' × ') + ' mm'])
     } else {
       for (const [label, value] of measurements) rows.push([label, mm(value)])
     }
@@ -48,7 +54,7 @@ export function inspector(stage) {
       $('readings').append(term, value)
     }
     measuring = false
-    select({ id: selected })
+    select(pin ?? { id: selected })
   }
 
   function select(hit) {

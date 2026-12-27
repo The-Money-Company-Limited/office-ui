@@ -27,7 +27,8 @@ const cache = join(site, 'preview.gz')
 await rm(cache, { force: true })
 await rm(join(site, 'views.png'), { force: true })
 
-const source = await readFile(join(site, 'model.mjs'))
+const modelFile = join(site, 'model.mjs')
+const source = await readFile(modelFile)
 const hash = createHash('sha256').update(source).digest('hex')
 const recipe = design(await import('data:text/javascript;base64,' + source.toString('base64')))
 const { defaults, fields } = recipe
@@ -65,8 +66,10 @@ try {
     fields: fields.map(({ key, min, max, step }) => ({ key, min, max, step })),
   }
   const worker = await readFile(join(site, 'tools/views.txt'), 'utf8')
+  if (!(await readFile(modelFile)).equals(source)) {
+    throw Error('The model changed while checking it. Run the check again.')
+  }
   await Promise.all([
-    writeNew(service, 'const checkedModel = ' + JSON.stringify(checked) + '\n' + worker),
     extra && writeNew(join(output, extra), additional),
     writeNew(join(output, 'result.step'), step),
     writeNew(join(output, 'result.3mf'), print),
@@ -74,6 +77,8 @@ try {
     writeNew(join(site, 'views.png'), drawing),
     writeNew(cache, data),
   ])
+  // cool.json requires the worker. Only a complete check should be publishable.
+  await writeNew(service, 'const checkedModel = ' + JSON.stringify(checked) + '\n' + worker)
   console.log('Valid solids, no overlaps. Default STEP reopened. Print meshes closed at default and individual limits.')
   console.log('Updated preview.gz. Exports and views.png in', output)
 } catch (error) {

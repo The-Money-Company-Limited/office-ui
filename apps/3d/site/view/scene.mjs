@@ -38,6 +38,7 @@ export function scene(canvas, picked) {
 
   function show(data, view, amount) {
     cancelAnimationFrame(animation)
+    animation = press = undefined
     const swap = data === model && mode !== view && ['assembled', 'exploded'].includes(view) &&
       ['assembled', 'exploded'].includes(mode) && !reduced.matches
     const target = view === 'exploded' ? amount : 0
@@ -96,7 +97,7 @@ export function scene(canvas, picked) {
       const f = t >= 0.3 ? 1 : 1 - Math.exp(-20.5 * t) * (Math.cos(w * t) + 20.5 / w * Math.sin(w * t))
       place(start + (target - start) * f)
       rig.frame(new T.Box3(initial.min.clone().lerp(end.min, f), initial.max.clone().lerp(end.max, f)), view)
-      if (t < 0.3) animation = requestAnimationFrame(step)
+      animation = t < 0.3 ? requestAnimationFrame(step) : undefined
     }
     animation = requestAnimationFrame(step)
   }
@@ -118,6 +119,7 @@ export function scene(canvas, picked) {
   function slide(from, to) {
     if (mode !== 'assembled' || !model) return
     cancelAnimationFrame(animation)
+    animation = press = undefined
     if (lift) place(0)
     const changed = Object.keys(from).filter(key => from[key] !== to[key])
     if (!changed.every(key => model.parts.some(p => p.slide?.[0] === key))) to = from
@@ -144,7 +146,7 @@ export function scene(canvas, picked) {
   }
 
   canvas.addEventListener('pointerdown', event => {
-    press = model && event.isPrimary && event.button === 0 ? event : null
+    press = model && animation === undefined && event.isPrimary && event.button === 0 ? event : null
   })
   function moved(event) {
     return !press || event.pointerId !== press.pointerId || Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) > 5

@@ -54,12 +54,11 @@ export class Design extends DurableObject {
       ).toArray()
       if (row) return Math.ceil((row.issued + window - now) / 1000)
     }
-    const expires = now + lifetime
     const [limit] = this.sql.exec(
-      'SELECT expires FROM views WHERE expires > ? ORDER BY expires DESC LIMIT 1 OFFSET ?',
-      expires - 60000, perMinute - 1
+      'SELECT issued FROM quota WHERE issued > ? ORDER BY issued DESC LIMIT 1 OFFSET ?',
+      now - 60000, perMinute - 1
     ).toArray()
-    return limit && Math.ceil((limit.expires - expires + 60000) / 1000)
+    return limit && Math.ceil((limit.issued + 60000 - now) / 1000)
   }
 
   #expire(now) {
@@ -94,7 +93,9 @@ export async function serve(request, env, model) {
     const design = env.DESIGN.getByName('model')
     if (match) {
       const view = await design.readView(match[1])
-      return view ? json(200, view) : missing()
+      if (!view) return missing()
+      if (view.model !== model.hash) return json(410, { error: 'The model has changed since this view was saved.' })
+      return json(200, view)
     }
 
     if (request.headers.get('origin') !== origin) return json(403, { error: 'Share a view from the site itself.' })

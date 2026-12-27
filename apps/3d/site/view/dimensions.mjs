@@ -70,6 +70,7 @@ export function dimensions(initial, update, refresh) {
     }
     field.onkeydown = event => {
       if (event.key === 'Escape') {
+        event.stopPropagation()
         field.value = values[key]
         field.removeAttribute('aria-invalid')
         buttons()
@@ -99,6 +100,7 @@ export function dimensions(initial, update, refresh) {
     }
   })
   buttons()
+  return () => fields.some(({ key }) => controls.get(key).field.valueAsNumber !== values[key])
 }
 
 function equal(a, b) {

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { after, before } from 'node:test'
 import { promisify } from 'node:util'
 import { Miniflare } from 'miniflare'
+import { release } from './worker.mjs'
 
 const run = promisify(execFile)
 const dir = await mkdtemp(join(tmpdir(), '3d-views-'))
@@ -18,14 +19,13 @@ export function build({ cylinder, part }, { outerDiameter, wall }) {
   part('lid-1', cylinder(outerDiameter / 2, wall))
 }
 `
-let name, contents
+let live, preview
 before(async () => {
   await run(process.execPath, ['stage.mjs', site], { cwd: new URL('../', import.meta.url) })
   await writeFile(join(site, 'model.mjs'), recipe)
   await run(process.execPath, ['tools/check.mjs', dir], { cwd: site })
-  const declaration = JSON.parse(await readFile(join(site, 'cool.json'), 'utf8'))
-  name = declaration.objects[0]
-  contents = await readFile(join(site, declaration.functions), 'utf8')
+  live = await release(site)
+  preview = await release(site, 'preview')
 })
 after(() => rm(dir, { recursive: true, force: true }))
 
@@ -36,14 +36,8 @@ const view = {
   camera: [0, -0.6, 0.8, 1.3], selected: 'lid-1', point: [0, 2, 1.5], face: 1, amount: 0.5,
 }
 
-function start(t, mode = 'live') {
-  const config = {
-    name: 'cad', compatibilityDate: '2026-07-13',
-    manifest: { mainModule: 'views.js', modules: { 'views.js': { type: 'esm', contents } } },
-    exports: { [name]: { type: 'durable-object', storage: 'sqlite' } },
-    env: mode === 'live' ? { [name.toUpperCase()]: { type: 'durable-object', worker: 'cad', exportName: name } } : {},
-  }
-  const worker = new Miniflare({ cf: false, logRequests: false, unsafeInspectDurableObjects: true, workers: [{ config }] })
+function start(t, options = live) {
+  const worker = new Miniflare(options)
   t.after(() => worker.dispose())
   return worker
 }
@@ -64,12 +58,26 @@ test('a link survives object eviction, stays immutable and cannot be read from a
   assert.equal((await worker.dispatchFetch(address, { method: 'PUT', body: '{}' })).status, 405)
   const copy = start(t)
   assert.equal((await copy.dispatchFetch(address)).status, 404)
+  const [name] = Object.keys(live.workers[0].config.exports)
   const [object] = await worker.listDurableObjectIds(name)
   await worker.unsafeEvictDurableObject('cad', name, { id: object })
   const loaded = await worker.dispatchFetch(address)
   assert.equal(loaded.status, 200)
   assert.equal(loaded.headers.get('cache-control'), 'no-store')
   assert.deepEqual(await loaded.json(), view)
+})
+
+test('changing the model invalidates saved links at the API boundary', async t => {
+  const worker = start(t)
+  const { id } = await (await post(worker, JSON.stringify(view))).json()
+  const url = views + '/' + id
+  assert.equal((await worker.dispatchFetch(url)).status, 200)
+  await writeFile(join(site, 'model.mjs'), recipe.replace('Lid', 'New lid'))
+  await run(process.execPath, ['tools/check.mjs', dir], { cwd: site })
+  await worker.setOptions(await release(site))
+  const expired = await worker.dispatchFetch(url)
+  assert.equal(expired.status, 410)
+  assert.equal((await expired.json()).values, undefined)
 })
 
 test('rejects foreign origins, invalid values, arbitrary content and oversized streams', async t => {
@@ -118,7 +126,7 @@ test('concurrent saves share a write limit and leave earlier links readable', as
 })
 
 test('a release preview without live storage cannot create links', async t => {
-  const response = await post(start(t, 'preview'), JSON.stringify(view))
+  const response = await post(start(t, preview), JSON.stringify(view))
   assert.equal(response.status, 503)
   assert.equal(response.headers.get('cache-control'), 'no-store')
 })

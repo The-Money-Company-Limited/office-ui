@@ -39,11 +39,11 @@ const initial = stage ? saved : null
 let values = initial?.values ?? defaults
 let view = initial?.view ?? 'assembled'
 let amount = initial?.amount ?? 1
-let built, task
+let built, task, hasDraft
 let job, busy = false, valid = false, sharing = false, model
 
 if (stage) {
-  dimensions(values, next => {
+  hasDraft = dimensions(values, next => {
     if (built) stage.slide(built, next)
     values = next
     schedule()
@@ -68,6 +68,7 @@ function travel() {
   $('travel').lastElementChild.textContent = section && model
     ? mm(model.bounds.ymin + (model.bounds.ymax - model.bounds.ymin) * amount)
     : percent
+  $('amount').setAttribute('aria-valuetext', $('travel').lastElementChild.textContent)
   $('tip').hidden = !$('travel').hidden
   $('tip').textContent = view === 'print' ? '10 mm grid · Check fit and supports in your slicer' : 'Drag to rotate · Select a face to inspect'
 }
@@ -129,7 +130,7 @@ async function processJobs() {
     try {
       const data = await run(next)
       if (next.format) {
-        if (next.values !== values || $('inputs').matches(':invalid')) {
+        if (next.values !== values || hasDraft?.()) {
           message('The dimensions changed. Export again to use the new values.')
         } else download(data, next.format)
       } else if (!job) {
@@ -195,14 +196,24 @@ function download(bytes, format) {
 
 const link = $('link').querySelector('input')
 const copied = $('link').querySelector('[role=status]')
+function snapshot() {
+  return JSON.stringify({ model: hash, values, view, amount, camera: stage.pose(), ...inspect.snapshot() })
+}
+
 $('share').onclick = async () => {
   const requested = values
   sharing = $('share').disabled = true
   message()
   try {
     if (busy) await task
-    if (!valid || busy || requested !== values || $('inputs').matches(':invalid')) return
-    link.value = await saveView({ model: hash, values, view, amount, camera: stage.pose(), ...inspect.snapshot() })
+    if (!valid || busy || requested !== values || hasDraft()) return
+    const state = snapshot()
+    const url = await saveView(state)
+    if (!valid || busy || hasDraft() || state !== snapshot()) {
+      message('The view changed while saving. Share again to get a link to this view.')
+      return
+    }
+    link.value = url
     copied.textContent = ''
     $('link').showModal()
     link.select()

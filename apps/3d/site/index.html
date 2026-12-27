@@ -87,14 +87,14 @@
     </footer>
   </aside>
 </main>
-<dialog id="link">
-  <form method="dialog"><h2>Share this view</h2><button aria-label="Close">×</button></form>
+<dialog id="link" aria-labelledby="share-title">
+  <form method="dialog"><h2 id="share-title">Share this view</h2><button aria-label="Close">×</button></form>
   <p>People with access to this site can open these dimensions and camera settings for 30 days. Changing the model file invalidates the link. Ruler measurements stay in this tab. The site limits shared links by network address.</p>
   <div class="row"><input readonly aria-label="View link"><button id="copy" class="primary">Copy link</button></div>
   <p role="status"></p>
 </dialog>
-<dialog id="info">
-  <form method="dialog"><h2>Cool 3D</h2><button aria-label="Close">×</button></form>
+<dialog id="info" aria-labelledby="info-title">
+  <form method="dialog"><h2 id="info-title">Cool 3D</h2><button aria-label="Close">×</button></form>
   <p>Drag to rotate or use the arrow keys. Zoom with + and −. Press Home to return. Select a cylindrical face to see its diameter.</p>
   <p>Use the ruler to pick two points. It also shows the assembled spacing between parallel planes or cylinder axes, even in the exploded view.</p>
   <p>Add dimensions and parts in <a href="model.mjs" download>model.mjs</a>. Ask your agent to use <code>cool skill 3d</code> to make a private copy of the template.</p>

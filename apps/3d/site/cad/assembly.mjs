@@ -22,8 +22,8 @@ export function assemble(k, { build, title, fields }, values) {
       print = [0, 0, 0],
       explode, slide,
     } = options
-    if (typeof name !== 'string' || !name.trim() || !/^#[a-f\d]{6}$/i.test(color)) {
-      throw Error('Give ' + id + ' a name and a six-digit hex color.')
+    if (typeof name !== 'string' || !name.trim() || /[\p{Cc}\p{Cs}\uFFFE\uFFFF]/u.test(name) || !/^#[a-f\d]{6}$/i.test(color)) {
+      throw Error('Give ' + id + ' a printable name and a six-digit hex color.')
     }
     if (!vector(print) || (explode !== undefined && !vector(explode))) {
       throw Error('Use three numbers for the print and explode vectors of ' + id + '.')

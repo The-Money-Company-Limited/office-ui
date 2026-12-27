@@ -11,11 +11,11 @@ async function request(path, init) {
   return data
 }
 
-export async function saveView(data) {
+export async function saveView(body) {
   const { id } = await request('', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
+    body,
   })
   const url = new URL('./', location.href)
   url.searchParams.set('v', id)
