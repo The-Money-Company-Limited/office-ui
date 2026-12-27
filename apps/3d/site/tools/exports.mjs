@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 
 // Preserve earlier results before checking. A failed build must never look ready to deliver.
-export async function prepareExports(site, directory, extra) {
+export async function prepareExports(site, directory, names) {
   const output = directory ? resolve(directory) : await mkdtemp(join(tmpdir(), '3d-exports-'))
   let parent = output
   while (true) {
@@ -20,7 +20,8 @@ export async function prepareExports(site, directory, extra) {
   outside(site, folder)
 
   const prior = []
-  for (const name of ['result.step', 'result.3mf', 'views.png', extra].filter(Boolean)) {
+  // Other STL files can belong to another job, even when they share this output folder.
+  for (const name of names) {
     try {
       const stat = await lstat(join(folder, name))
       if (!stat.isFile()) throw Error('Choose a fresh export folder. ' + name + ' is not a regular file.')

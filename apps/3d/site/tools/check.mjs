@@ -17,7 +17,8 @@ const extra = process.argv[3]
 if (process.argv.length > 4 || (extra && extra !== 'views.svg' && !/^[a-z][a-z0-9-]{0,63}\.stl$/.test(extra))) {
   throw Error('Use node tools/check.mjs OUTPUT [views.svg or PART.stl].')
 }
-const output = await prepareExports(site, process.argv[2], extra)
+const names = ['result.step', 'result.3mf', 'views.png', extra].filter(Boolean)
+const output = await prepareExports(site, process.argv[2], names)
 const api = join(site, 'api')
 await mkdir(api, { recursive: true })
 if (await realpath(api) !== api) throw Error('Keep the api directory inside the design folder.')
@@ -80,7 +81,7 @@ try {
   // cool.json requires the worker. Only a complete check should be publishable.
   await writeNew(service, 'const checkedModel = ' + JSON.stringify(checked) + '\n' + worker)
   console.log('Valid solids, no overlaps. Default STEP reopened. Print meshes closed at default and individual limits.')
-  console.log('Updated preview.gz. Exports and views.png in', output)
+  console.log('Updated preview.gz. Wrote ' + names.join(', ') + ' to', output)
 } catch (error) {
   console.error('Check failed.', error.message)
   process.exitCode = 1

@@ -1,5 +1,5 @@
 export function design({ title, dimensions, build }) {
-  if (typeof title !== 'string' || !title.trim()) throw Error('Give the model a title.')
+  if (!printable(title)) throw Error('Give the model a printable title.')
   if (!dimensions || typeof dimensions !== 'object' || Array.isArray(dimensions) || typeof build !== 'function') {
     throw Error('Export dimensions and a build function from model.mjs.')
   }
@@ -9,13 +9,18 @@ export function design({ title, dimensions, build }) {
   return { title: title.trim(), build, fields, defaults }
 }
 
+// Labels must survive STEP, XML and the browser.
+export function printable(value) {
+  return typeof value === 'string' && value.trim().length > 0 && !/[\p{Cc}\p{Cs}\uFFFE\uFFFF]/u.test(value)
+}
+
 function field([key, spec]) {
   if (!/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/.test(key) || key in Object.prototype || key === 'prototype') {
     throw Error('Choose a simple parameter name instead of ' + key + '.')
   }
   if (!Array.isArray(spec)) throw Error(key + ' needs [label, value, min, max, step].')
   const [label, value, min, max, step] = spec
-  if (typeof label !== 'string' || !label.trim() || ![min, max, step, value].every(Number.isFinite)
+  if (!printable(label) || ![min, max, step, value].every(Number.isFinite)
       || min >= max || value < min || value > max || step <= 0 || step > max - min) {
     throw Error(key + ' needs a label, an initial value in range and a positive step.')
   }

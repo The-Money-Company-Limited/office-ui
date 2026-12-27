@@ -149,6 +149,8 @@ export function build({ k, move, cylinder, part }) {
 
   for (const [name, source, output] of [
     ['an off-grid value', pinAndPlate(0.00000001, -0.25, 0.25), join(dir, 'between')],
+    ['a control character in the title', recipe.replace('Pin and plate', 'Pin\\u0000plate'), join(dir, 'title')],
+    ['a non-string color', recipe.replace('print: [0, 90, 0]', "color: ['#abcdef']"), join(dir, 'color')],
     ['a blank control label', recipe.replace('Pin offset', '  '), join(dir, 'label')],
     ['a non-finite profile coordinate', `
 export const title = 'Broken profile'

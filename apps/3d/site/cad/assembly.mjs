@@ -1,5 +1,5 @@
 import { shapes } from './shapes.mjs'
-import { validate } from './parameters.mjs'
+import { printable, validate } from './parameters.mjs'
 import { plate } from './plate.mjs'
 
 const colors = ['#bec8cc', '#ec652e', '#475564', '#e1ac4b', '#78aba6']
@@ -22,7 +22,7 @@ export function assemble(k, { build, title, fields }, values) {
       print = [0, 0, 0],
       explode, slide,
     } = options
-    if (typeof name !== 'string' || !name.trim() || /[\p{Cc}\p{Cs}\uFFFE\uFFFF]/u.test(name) || !/^#[a-f\d]{6}$/i.test(color)) {
+    if (!printable(name) || typeof color !== 'string' || !/^#[a-f\d]{6}$/i.test(color)) {
       throw Error('Give ' + id + ' a printable name and a six-digit hex color.')
     }
     if (!vector(print) || (explode !== undefined && !vector(explode))) {
@@ -31,7 +31,7 @@ export function assemble(k, { build, title, fields }, values) {
 
     // A slide owns the translation. Both the solid and its drag preview use this vector.
     if (slide !== undefined) {
-      if (!Array.isArray(slide) || !Object.hasOwn(values, slide[0]) || !vector(slide.slice(1))) {
+      if (!Array.isArray(slide) || typeof slide[0] !== 'string' || !Object.hasOwn(values, slide[0]) || !vector(slide.slice(1))) {
         throw Error('Use [parameter, dx, dy, dz] for the slide on ' + id + '.')
       }
       handle = k.translate(handle, ...slide.slice(1).map(v => v * values[slide[0]]))
@@ -51,7 +51,7 @@ export function assemble(k, { build, title, fields }, values) {
   }
 
   function measure(label, mm) {
-    if (typeof label !== 'string' || !label.trim() || !Number.isFinite(mm)) {
+    if (!printable(label) || !Number.isFinite(mm)) {
       throw Error('A measurement needs a label and a finite length in mm.')
     }
     measurements.push([label, mm])
@@ -73,12 +73,17 @@ function checkFit(k, a, b) {
   // Shared edges and seated faces are expected. Only overlapping material is a clash.
   if (['x', 'y', 'z'].some(axis =>
     a.bounds[axis + 'max'] <= b.bounds[axis + 'min'] || b.bounds[axis + 'max'] <= a.bounds[axis + 'min'])) return
-  const intersection = k.common(a.shape, b.shape)
-  if (!k.subShapeCount(intersection, 'solid')) return
-  const overlap = k.getVolume(intersection)
-  const tolerance = Math.min(1e-6, Math.min(a.volume, b.volume) * 1e-8)
-  if (!Number.isFinite(overlap) || Math.abs(overlap) > tolerance) {
-    throw Error(a.name + ' and ' + b.name + ' overlap. Check the dimensions where they meet.')
+  const mark = k.checkpoint()
+  try {
+    const intersection = k.common(a.shape, b.shape)
+    if (!k.subShapeCount(intersection, 'solid')) return
+    const overlap = k.getVolume(intersection)
+    const tolerance = Math.min(1e-6, Math.min(a.volume, b.volume) * 1e-8)
+    if (!Number.isFinite(overlap) || Math.abs(overlap) > tolerance) {
+      throw Error(a.name + ' and ' + b.name + ' overlap. Check the dimensions where they meet.')
+    }
+  } finally {
+    k.releaseSince(mark)
   }
 }
 
