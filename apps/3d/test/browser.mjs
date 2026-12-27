@@ -98,6 +98,19 @@ export function build({ box, part }) { part('new', box(10, 82, 20)) }
     k[Symbol.dispose]()
   }
 
+  // The spindle rests on its head and the wheel on its unrecessed face.
+  // Either part upside down loses at least a third of its contact area.
+  for (const [name, minArea] of [['Spindle', 250], ['Handwheel', 450]]) {
+    await page.locator('#parts button').filter({ hasText: name }).click()
+    await page.locator('#export').click()
+    const [part] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('[data-format=stl]').click(),
+    ])
+    const area = bedContact(await readFile(await part.path()))
+    assert.ok(area > minArea, name + ' has only ' + area + ' mm² on the bed.')
+  }
+
   await page.setViewportSize({ width: 320, height: 568 })
   await page.locator('#undo').click()
   await page.locator('#readings').getByText('24 mm', { exact: true }).waitFor()
@@ -141,4 +154,16 @@ export function build({ box, part }) { part('new', box(10, 82, 20)) }
   await worker?.dispose()
   await server.dispose()
   await rm(servedir, { recursive: true, force: true })
+}
+
+// Project the bed triangles in a binary STL onto XY.
+function bedContact(file) {
+  let area = 0
+  for (let offset = 84; offset < file.length; offset += 50) {
+    const [a, b, c] = [12, 24, 36].map(vertex =>
+      [0, 4, 8].map(axis => file.readFloatLE(offset + vertex + axis)))
+    if (a[2] || b[2] || c[2]) continue
+    area += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2
+  }
+  return area
 }
