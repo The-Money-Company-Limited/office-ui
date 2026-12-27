@@ -40,7 +40,10 @@ try {
   const ids = parts.map(p => p.id).join(', ')
   const size = ['x', 'y', 'z'].map(a => mm(bounds[a + 'max'] - bounds[a + 'min']))
   console.log(model.title, size.join(' × ') + ' mm', defaults)
-  for (const p of parts) console.log(' ', p.id, mm(p.volume) + ' mm³')
+  for (const p of parts) {
+    const support = p.supports === 'auto' ? ' · 3MF requests auto supports in PrusaSlicer' : ''
+    console.log(' ', p.id, mm(p.volume) + ' mm³' + support)
+  }
   lengths(model)
 
   const solid = preview(k, model)

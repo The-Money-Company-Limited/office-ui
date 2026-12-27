@@ -45,20 +45,26 @@ export function build({ k, box, roundBox, cylinder, prism, rotate, move, union, 
   part('fixed-pad', left, { color: '#fa6a29', explode: [2, -18, 28], print: [0, -90, 0] })
   const right = part('moving-pad', pad(jaw - 4, jaw - 5), { slide, color: '#fa6a29', explode: [-1, 10, 56], print: [0, 90, 0] })
 
-  const end = jaw + 91
+  const stem = jaw + 11
+  const hub = jaw + 94
+  const wheelDepth = 14
+  const headDepth = 3
+  const shoulder = hub + wheelDepth - headDepth
   const hexagon = Array.from({ length: 6 }, (_, i) => {
     const a = i * Math.PI / 3
     return [2.9 * Math.cos(a), 2.9 * Math.sin(a)]
   })
-  const socket = move(rotate(prism(hexagon, 6), 'y', 90), end + 12, 0, 19)
-  const stock = union(shaft(4.9, 80, jaw + 11), shaft(8, 3, end), shaft(4.9, 14, end + 3))
-  const spindle = part('spindle', cut(stock, socket), { slide, color: '#bfcace', explode: [78, 0, 0], print: [0, 90, 0] })
+  // Seat the spindle head in the wheel. Print the spindle head down and the wheel recess up.
+  const socket = move(rotate(prism(hexagon, headDepth + 3), 'y', 90), shoulder - 2, 0, 19)
+  const stock = union(shaft(4.9, shoulder - stem, stem), shaft(9.5, headDepth, shoulder))
+  const spindle = part('spindle', cut(stock, socket), { slide, color: '#bfcace', explode: [138, 0, 0], print: [0, 90, 0] })
   const flutes = Array.from({ length: 12 }, (_, i) => {
     const a = i * Math.PI / 6
-    return cylinder(2.5, 16, end + 2, Math.sin(a) * 15, 19 + Math.cos(a) * 15, 'x')
+    return cylinder(2.5, wheelDepth + 2, hub - 1, Math.sin(a) * 15, 19 + Math.cos(a) * 15, 'x')
   })
-  const wheel = cut(shaft(14, 14, end + 3), shaft(5, 16, end + 2), shaft(10, 2, end + 16), ...flutes)
-  part('handwheel', wheel, { slide, color: '#ed5c21', explode: [104, 0, 0], print: [0, 90, 0] })
+  const wheel = cut(shaft(14, wheelDepth, hub), shaft(5, wheelDepth + 2, hub - 1),
+    shaft(10, headDepth + 1, shoulder), ...flutes)
+  part('handwheel', wheel, { slide, color: '#ed5c21', explode: [19, 0, 0], print: [0, -90, 0] })
   measure('Between pads', k.distanceBetween(left, right))
   measure('Shaft clearance', k.distanceBetween(bearing, spindle))
 }

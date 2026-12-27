@@ -43,6 +43,8 @@ export function inspector(stage) {
     const rows = [['Overall', size(bounds)]]
     if (view === 'print') {
       rows.push(['Plate with margin', [bed.width + 8, bed.depth + 8].map(length).join(' × ') + ' mm'])
+      const supported = parts.filter(p => p.supports === 'auto')
+      if (supported.length) rows.push(['3MF · PrusaSlicer auto supports', supported.map(p => p.name).join(', ')])
     } else {
       for (const [label, value] of measurements) rows.push([label, mm(value)])
     }

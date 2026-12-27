@@ -116,12 +116,28 @@ export const dimensions = {}
 export function build({ k, move, cylinder, part }) {
   part('ball', k.makeSphere(6))
   part('tip', move(k.makeCone(5, 0, 10), 20, 0, 0))
-  part('roller', cylinder(5, 3, 40), { print: [0, -90, 0] })
+  part('roller', cylinder(5, 3, 40), { print: [0, -90, 0], name: 'Axle & "wheel"', supports: 'auto' })
 }`, output, 'roller.stl')
     const archive = unzipSync(await readFile(join(output, 'result.3mf')))
     const model = strFromU8(archive['3D/3dmodel.model'])
     const meshes = Array.from(model.matchAll(/<mesh>(.*?)<\/mesh>/gs), m => m[1])
     assert.equal(meshes.length, 3)
+
+    const config = strFromU8(archive['Metadata/Slic3r_PE_model.config'])
+    const objects = Array.from(config.matchAll(/<object id="(\d+)">(.*?)<\/object>/gs))
+    assert.equal(objects.length, 3)
+    for (const [, id, settings] of objects) {
+      const last = [...meshes[id - 1].matchAll(/<triangle\b/g)].length - 1
+      assert.ok(settings.includes(`<volume firstid="0" lastid="${last}">`))
+      if (id === '3') {
+        assert.match(settings, /Axle &amp; &quot;wheel&quot;/)
+        assert.match(settings, /key="support_material" value="1"/)
+        assert.match(settings, /key="support_material_auto" value="1"/)
+      } else {
+        assert.doesNotMatch(settings, /support_material/)
+      }
+    }
+    assert.deepEqual(objects.map(m => m[1]), ['1', '2', '3'])
     for (const mesh of meshes) {
       const z = Array.from(mesh.matchAll(/<vertex\b[^>]*\bz="([^"]+)"/g), m => Number(m[1]))
       assert.equal(Math.min(...z), 0)
@@ -150,6 +166,7 @@ export function build({ k, move, cylinder, part }) {
   for (const [name, source, output] of [
     ['an off-grid value', pinAndPlate(0.00000001, -0.25, 0.25), join(dir, 'between')],
     ['a control character in the title', recipe.replace('Pin and plate', 'Pin\\u0000plate'), join(dir, 'title')],
+    ['unknown support settings', recipe.replace('print: [0, 90, 0]', "supports: 'off'"), join(dir, 'support')],
     ['a non-string color', recipe.replace('print: [0, 90, 0]', "color: ['#abcdef']"), join(dir, 'color')],
     ['an extra value in a dimension', recipe.replace('0.25] }', '0.25, 2] }'), join(dir, 'tuple')],
     ['a blank control label', recipe.replace('Pin offset', '  '), join(dir, 'label')],
