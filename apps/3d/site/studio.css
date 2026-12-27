@@ -147,7 +147,7 @@ footer a { font-size: 11px; width: fit-content; color: var(--soft) }
   .actions { gap: 6px }
   #share { padding: 0 9px }
   #export { padding-inline: 11px 6px; gap: 4px }
-  #stage { height: clamp(316px,52svh,620px); max-height: max(248px,100%) }
+  #stage { height: clamp(316px,52svh,620px) }
   #modes { margin-top: 13px }
   #modes button { font-size: 12px; padding-inline: clamp(6px,2.6vw,16px) }
   #drawing { width: calc(100% - 46px) }
