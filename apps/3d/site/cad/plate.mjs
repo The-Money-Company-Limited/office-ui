@@ -1,6 +1,8 @@
 import { rotate } from './shapes.mjs'
 
-const gap = 6
+// Two neighbouring parts can each request this much room for an outer brim.
+export const outerBrim = 3
+const gap = outerBrim * 2
 const axes = ['x', 'y', 'z']
 
 // Pack footprints in rows. The preview and the manufacturing exports use these exact placements.

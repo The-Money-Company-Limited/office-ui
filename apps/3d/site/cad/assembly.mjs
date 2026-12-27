@@ -1,6 +1,6 @@
 import { shapes } from './shapes.mjs'
 import { printable, validate } from './parameters.mjs'
-import { plate } from './plate.mjs'
+import { outerBrim, plate } from './plate.mjs'
 
 const colors = ['#bec8cc', '#ec652e', '#475564', '#e1ac4b', '#78aba6']
 
@@ -20,13 +20,16 @@ export function assemble(k, { build, title, fields }, values) {
       name = id[0].toUpperCase() + id.slice(1).replaceAll('-', ' '),
       color = colors[parts.length % colors.length],
       print = [0, 0, 0],
-      explode, slide, supports,
+      explode, slide, supports, brim,
     } = options
     if (!printable(name) || typeof color !== 'string' || !/^#[a-f\d]{6}$/i.test(color)) {
       throw Error('Give ' + id + ' a printable name and a six-digit hex color.')
     }
     if (supports !== undefined && supports !== 'auto') {
       throw Error("Use supports: 'auto' for " + id + ' or leave it out to keep the slicer settings.')
+    }
+    if (brim !== undefined && brim !== 'outer') {
+      throw Error("Use brim: 'outer' for " + id + ' or leave it out to keep the slicer settings.')
     }
     if (!vector(print) || (explode !== undefined && !vector(explode))) {
       throw Error('Use three numbers for the print and explode vectors of ' + id + '.')
@@ -47,7 +50,8 @@ export function assemble(k, { build, title, fields }, values) {
     const volume = k.getVolume(shape)
     if (!(volume > 0) || !Number.isFinite(volume)) throw Error('Check the volume of ' + name + '.')
     const bounds = k.getBoundingBox(shape)
-    const piece = { id, name, shape, volume, color, explode, print, bounds, slide, supports }
+    const brimWidth = brim === 'outer' ? outerBrim : undefined
+    const piece = { id, name, shape, volume, color, explode, print, bounds, slide, supports, brimWidth }
     for (const previous of parts) checkFit(k, previous, piece)
     parts.push(piece)
     return shape

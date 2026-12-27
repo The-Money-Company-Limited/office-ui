@@ -45,6 +45,8 @@ export function inspector(stage) {
       rows.push(['Plate with margin', [bed.width + 8, bed.depth + 8].map(length).join(' × ') + ' mm'])
       const supported = parts.filter(p => p.supports === 'auto')
       if (supported.length) rows.push(['3MF · PrusaSlicer auto supports', supported.map(p => p.name).join(', ')])
+      const brims = parts.filter(p => p.brimWidth)
+      if (brims.length) rows.push(['3MF · PrusaSlicer outer brim', brims.map(p => p.name + ' (' + mm(p.brimWidth) + ')').join(', ')])
     } else {
       for (const [label, value] of measurements) rows.push([label, mm(value)])
     }
