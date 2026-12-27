@@ -77,6 +77,13 @@ export function build({ box, part }) { part('new', box(10, 82, 20)) }
   await page.locator('#status.ok').waitFor()
   assert.equal(await page.locator('#amount').inputValue(), '51')
 
+  // Leave room for the published site's touch controls and the margin below them.
+  const commentBar = 68
+  await lastPart.click()
+  const travel = await page.locator('#travel').boundingBox()
+  assert.ok(travel.y + travel.height <= page.viewportSize().height - commentBar)
+  await page.keyboard.press('Escape')
+
   // The cut and the exploded pose are for display. A download keeps full assembled solids.
   await page.locator('#export').click()
   const [file] = await Promise.all([
@@ -121,6 +128,11 @@ export function build({ box, part }) { part('new', box(10, 82, 20)) }
     await page.locator('#status.ok').waitFor()
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
+  const notices = page.locator('footer a')
+  await notices.scrollIntoViewIfNeeded()
+  const link = await notices.boundingBox()
+  assert.ok(link.y + link.height <= page.viewportSize().height - commentBar)
+
   // Delay a real save response until the user changes their view.
   worker = new Miniflare(await release(servedir))
   const saved = Promise.withResolvers()
@@ -144,7 +156,8 @@ export function build({ box, part }) { part('new', box(10, 82, 20)) }
   await page.locator('#share').click()
   await page.locator('#link').waitFor()
   await page.keyboard.press('Escape')
-  assert.ok(await page.locator('#share').evaluate(el => el === document.activeElement))
+  // Escape closes the dialog before its close event returns focus to Share.
+  await page.locator('#share:focus').waitFor()
 
   const canvas = await page.locator('#model').boundingBox()
   const camera = await page.locator('#camera').boundingBox()

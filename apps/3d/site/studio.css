@@ -8,6 +8,8 @@
   --accent: #e55a20;
   --enter: 250ms cubic-bezier(.22,1,.36,1);
   --fade: 150ms cubic-bezier(.22,1,.36,1);
+  /* Cool centres its comment bar 16px above the safe area. Touch controls take another 52px. */
+  --dock: calc(76px + env(safe-area-inset-bottom, 0px));
   font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
@@ -58,7 +60,7 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0,1fr) clamp(296px,
 #modes button[aria-pressed=true] { color: var(--ink); background: transparent; font-weight: 600 }
 #modes i { position: absolute; top: 4px; height: 34px; background: #e9ebed; border-radius: 9px; left: 0 }
 #modes.ready i { transition: transform var(--enter), width var(--enter) }
-#camera { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); flex-direction: column; z-index: 1 }
+#camera { position: absolute; right: 18px; top: calc(50% - var(--dock) / 2); transform: translateY(-50%); flex-direction: column; z-index: 1 }
 #camera button { width: 35px; height: 37px; padding: 0 }
 #measure[aria-pressed=true] { color: #b93c08; background: #fff0e9 }
 #drawing { position: relative; width: 100%; flex: 1; min-height: 0 }
@@ -75,17 +77,17 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0,1fr) clamp(296px,
   animation: appear var(--enter) .15s backwards;
 }
 @keyframes appear { from { opacity: 0 } }
-#bottom { height: 94px; width: 100%; padding: 0 23px; display: grid; grid-template-columns: 80px 1fr 80px; align-items: center }
+#bottom { min-height: calc(76px + var(--dock)); width: 100%; padding: 0 23px; display: grid; grid-template-columns: 80px minmax(0,1fr) 80px; align-items: center }
 #axes { width: 80px; stroke: currentColor; stroke-width: 1.6 }
 #axes text { font: 600 11px ui-monospace,monospace; fill: currentColor; stroke: none; text-anchor: middle; dominant-baseline: middle }
 #scale { justify-self: end; white-space: nowrap; border: solid var(--soft); border-width: 0 1px 1px; text-align: center; color: var(--soft); font: 11px ui-monospace,monospace }
-.context { display: flex; flex-direction: column; align-items: center; gap: 7px; color: var(--soft); font-size: 13px }
+.context { margin-bottom: var(--dock); overflow-wrap: anywhere; display: flex; flex-direction: column; align-items: center; gap: 7px; color: var(--soft); font-size: 13px }
 #point { color: var(--ink); font-weight: 520; text-align: center; line-height: 1.28 }
 #travel { align-items: center; padding: 5px 13px; gap: 12px; color: var(--ink); border-radius: 10px; white-space: nowrap; max-width: 100% }
-#travel input { width: min(16vw,200px) }
+#travel input { width: min(16vw,200px); min-width: 0 }
 #travel output { text-align: right; min-width: 44px; font-size: 12px }
 #notice {
-  position: absolute; bottom: 90px; z-index: 1; display: flex; align-items: center; gap: 10px;
+  position: absolute; bottom: calc(84px + var(--dock)); z-index: 1; display: flex; align-items: center; gap: 10px;
   background: #fff9f3; border: 1px solid #f6c9ac; border-radius: 10px; color: #8a310d;
   padding: 8px 8px 8px 14px; max-width: min(90%,500px); box-shadow: 0 2px 6px #30180613;
 }
@@ -131,26 +133,26 @@ footer a { font-size: 11px; width: fit-content; color: var(--soft) }
 #status.ok::before { background: #26885a }
 #status.error::before { background: #c63822 }
 @media (max-width:1000px) {
+  #drawing { width: calc(100% - 63px); align-self: flex-start }
   #modes svg { display: none }
   #modes button { padding: 0 10px }
   #bottom { padding-inline: 13px }
 }
 @media (max-width:800px), (max-height:510px) {
-  body { height: auto }
-  main { display: block }
+  main { display: block; overflow-y: auto; margin-bottom: var(--dock) }
   header { min-height: 56px; height: auto; padding-inline: 14px; gap: 10px }
   h1 { border: 0; padding: 0 }
   #about span, #share span, #tip { display: none }
   .actions { gap: 6px }
   #share { padding: 0 9px }
   #export { padding-inline: 11px 6px; gap: 4px }
-  #stage { height: clamp(380px,59svh,650px) }
+  #stage { --dock: 0px; height: clamp(316px,52svh,620px); max-height: max(248px,100%) }
   #modes { margin-top: 13px }
   #modes button { font-size: 12px; padding-inline: clamp(6px,2.6vw,16px) }
   #drawing { width: calc(100% - 46px); align-self: flex-start }
   #camera { right: 8px; padding: 2px }
   #camera button { width: 32px; height: 34px }
-  #bottom { height: 79px; display: flex; gap: 6px; padding-inline: 7px 13px }
+  #bottom { min-height: 79px; display: flex; gap: 6px; padding-inline: 7px 13px }
   #axes { width: 54px; flex-shrink: 0 }
   .context { flex: 1; min-width: 0; font-size: 12px }
   #scale { display: none }
