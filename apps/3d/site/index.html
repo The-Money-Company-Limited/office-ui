@@ -21,7 +21,7 @@
   </div>
   <div id="files" popover>
     <button data-format="step"><b>STEP</b>Assembled solids</button>
-    <button data-format="3mf"><b>3MF</b>Print layout</button>
+    <button data-format="3mf" aria-haspopup="dialog"><b>3MF</b>Print layout…</button>
     <button data-format="stl"><b>STL</b><span id="stl">Select a part</span></button>
     <button data-format="svg"><b>SVG</b>Four-view drawing</button>
     <p>All dimensions in millimetres. Check fit, supports and material before printing.</p>
@@ -192,7 +192,19 @@
 <dialog id="close-dialog" aria-labelledby="close-title">
   <h2 id="close-title">Close the local model?</h2>
   <p>Closing discards your local edits. Cancel to export a copy first.</p>
-  <form method="dialog"><button value="cancel">Cancel</button><button class="primary" value="close">Close model</button></form>
+  <form method="dialog" class="dialog-actions"><button value="cancel">Cancel</button><button class="primary" value="close">Close model</button></form>
+</dialog>
+<dialog id="print-options" aria-labelledby="print-title" aria-describedby="print-help print-note">
+  <h2 id="print-title" tabindex="-1" autofocus>3MF print layout</h2>
+  <p id="print-help">A <span id="brim-size"></span> outer brim helps narrow parts stick to the bed. Automatic supports hold up overhangs.</p>
+  <div id="print-list">
+    <table aria-label="PrusaSlicer settings for each part">
+      <thead><tr><th scope="col">Part</th><th scope="col" id="print-brim">Brim</th><th scope="col" id="print-supports">Supports</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p id="print-note">These choices apply to this file only. Unchecked boxes use your slicer’s settings. Check the result in PrusaSlicer.</p>
+  <form method="dialog" class="dialog-actions"><button value="cancel">Cancel</button><button class="primary" value="download">Download 3MF</button></form>
 </dialog>
 <article id="sheet" hidden></article>
 <dialog id="link" aria-labelledby="share-title">

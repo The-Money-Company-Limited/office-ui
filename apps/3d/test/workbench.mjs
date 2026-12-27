@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { strFromU8, unzipSync } from 'fflate'
 import { OcctKernel } from 'occt-wasm'
 
 export async function workbench(page) {
@@ -178,10 +179,69 @@ export async function workbench(page) {
     assert.ok(k.isValid(model))
     assert.equal(k.subShapeCount(model, 'solid'), 1)
     assert.ok(Math.abs(k.getVolume(model) - (50000 - 2000 - Math.PI * 16 * 10)) < 0.001)
+    await close()
+    assert.equal(await cuts.count(), 1)
+
+    // Two instances have the same STEP product name. Target the second one by its visible number.
+    const doc = k.createXCAFDocument()
+    try {
+      const first = k.makeBox(8, 6, 5)
+      const second = k.translate(k.makeBox(8, 6, 5), 18, 0, 0)
+      doc.addShape(k.makeCompound([first, second]), { name: 'Mount' })
+      await get('#open').click()
+      await input.setInputFiles({ name: 'mounts.step', mimeType: 'model/step', buffer: Buffer.from(doc.exportSTEP()) })
+    } finally {
+      doc.close()
+    }
   } finally {
     k[Symbol.dispose]()
   }
+  await get('#close-file').waitFor()
+  await ready()
+  assert.deepEqual(await get('#parts button span').allTextContents(), ['1. Mount', '2. Mount'])
+  await checkPrintOptions(page)
   await close()
-  assert.equal(await cuts.count(), 1)
   assert.deepEqual(posts, [])
+}
+
+async function checkPrintOptions(page) {
+  const dialog = page.locator('#print-options')
+  const brim = dialog.getByRole('checkbox', { name: '2. Mount Brim' })
+  const supports = dialog.getByRole('checkbox', { name: '1. Mount Supports' })
+  const open = async () => {
+    await page.locator('#export').click()
+    await page.locator('[data-format="3mf"]').click()
+    await dialog.waitFor()
+    assert.equal(await dialog.locator('input:checked').count(), 0)
+  }
+  const save = async () => {
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      dialog.getByRole('button', { name: 'Download 3MF' }).click(),
+    ])
+    await page.locator('#export:focus').waitFor()
+    return unzipSync(await readFile(await file.path()))
+  }
+
+  await open()
+  assert.ok(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth))
+  await brim.check()
+  await page.keyboard.press('Escape')
+  await page.locator('#export:focus').waitFor()
+  await open()
+  await brim.check()
+  await supports.check()
+  const chosen = await save()
+  await open()
+  const plain = await save()
+  assert.deepEqual(chosen['3D/3dmodel.model'], plain['3D/3dmodel.model'])
+  const key = 'Metadata/Slic3r_PE_model.config'
+  assert.doesNotMatch(strFromU8(plain[key]), /brim_|support_material/)
+  const objects = strFromU8(chosen[key]).match(/<object .*?<\/object>/g)
+  assert.equal(objects.length, 2)
+  assert.ok(objects.every(o => o.includes('key="name" value="Mount"')))
+  assert.match(objects[0], /key="support_material_auto" value="1"/)
+  assert.doesNotMatch(objects[0], /brim_/)
+  assert.match(objects[1], /key="brim_width" value="3"/)
+  assert.doesNotMatch(objects[1], /support_material/)
 }

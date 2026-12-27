@@ -101,7 +101,7 @@ function slicerObject(id, name, count, { supports, brimWidth }) {
     `<volume firstid="0" lastid="${count - 1}"><metadata type="volume" key="name" value="${name}"/></volume></object>`
 }
 
-export function print3mf(k, { parts, bed }) {
+export function print3mf(k, { parts, bed }, slicer) {
   const build = [], objects = [], settings = []
   parts.forEach((part, index) => {
     const { vertices, triangles } = mesh(k, part)
@@ -109,7 +109,7 @@ export function print3mf(k, { parts, bed }) {
     const points = vertices.map(([x, y, z]) => `<vertex x="${x}" y="${y}" z="${z}"/>`).join('')
     const faces = triangles.map(({ tri: [a, b, c] }) => `<triangle v1="${a}" v2="${b}" v3="${c}"/>`).join('')
     const name = part.name.replace(/[&<>"]/g, key => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[key])
-    settings.push(slicerObject(id, name, triangles.length, part))
+    settings.push(slicerObject(id, name, triangles.length, slicer ? slicer.get(part.id) : part))
     objects.push(`<object id="${id}" type="model" name="${name}"><mesh><vertices>${points}</vertices><triangles>${faces}</triangles></mesh></object>`)
     build.push(`<item objectid="${id}" transform="1 0 0 0 1 0 0 0 1 ${bed.width / 2 + 4} ${bed.depth / 2 + 4} 0"/>`)
   })
