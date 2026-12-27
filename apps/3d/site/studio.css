@@ -99,6 +99,9 @@ h2 small { margin-left: 5px; font-size: 12px; color: var(--soft); font-weight: 4
 aside .row button { width: 30px; height: 30px; padding: 0; color: var(--soft) }
 aside .row #reset { margin-left: 6px; width: auto; padding: 0 6px; font-size: 12px }
 #inputs { display: grid; gap: 14px; margin-top: 14px }
+#inputs small { display: none; color: #a32b19 }
+#inputs div:has(> .field input[aria-invalid=true]) > small { display: block }
+.field span:has([aria-invalid=true]) { border-color: #b33423 }
 #inputs label { font-size: 13px; font-weight: 500 }
 .field { display: flex; justify-content: space-between; align-items: center; gap: 8px }
 .field span { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 7px; border: 1px solid #d9dcdf; box-shadow: 0 1px 2px #17223905; font-size: 12px; color: var(--soft) }
@@ -144,6 +147,7 @@ footer a { font-size: 11px; width: fit-content; color: var(--soft) }
   #stage { height: clamp(380px,59svh,650px) }
   #modes { margin-top: 13px }
   #modes button { font-size: 12px; padding-inline: clamp(6px,2.6vw,16px) }
+  #drawing { width: calc(100% - 46px); align-self: flex-start }
   #camera { right: 8px; padding: 2px }
   #camera button { width: 32px; height: 34px }
   #bottom { height: 79px; display: flex; gap: 6px; padding-inline: 7px 13px }
@@ -155,7 +159,11 @@ footer a { font-size: 11px; width: fit-content; color: var(--soft) }
   #inputs { gap: 16px }
   #inputs label, #parts button, #readings { font-size: 14px }
   .field input { font-size: 16px }
-  #parts button { height: 40px }
+  #parts button { min-height: 40px; height: auto; padding-block: 5px }
+  #parts button[aria-pressed=true] span::after { content: attr(data-size); display: block; font-size: 12px; font-weight: 450; color: var(--soft) }
   input[type=range] { height: 32px }
 }
-@media (prefers-reduced-motion: reduce) { *, #progress, #modes.ready i { transition: none; animation: none } }
+@media (prefers-reduced-motion: reduce) {
+  *, button, #progress, #modes.ready i { transition: none; animation: none }
+  button:active:enabled { transform: none }
+}

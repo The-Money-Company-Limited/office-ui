@@ -19,10 +19,16 @@ export function shapes(k) {
   }
 
   function box(width, depth, height, x = 0, y = 0, z = 0) {
+    if (![width, depth, height].every(n => Number.isFinite(n) && n > 0)) {
+      throw Error('A box needs positive width, depth and height.')
+    }
     return move(k.makeBox(width, depth, height), x, y, z)
   }
 
   function cylinder(radius, height, x = 0, y = 0, z = 0, axis = 'z') {
+    if (![radius, height].every(n => Number.isFinite(n) && n > 0)) {
+      throw Error('A cylinder needs a positive radius and height.')
+    }
     let body = k.makeCylinder(radius, height)
     if (axis === 'x') body = rotate(k, body, 'y', 90)
     else if (axis === 'y') body = rotate(k, body, 'x', -90)
@@ -43,6 +49,7 @@ export function shapes(k) {
   }
 
   function prism(outline, height, z = 0) {
+    if (!Number.isFinite(height) || height <= 0) throw Error('A prism needs a positive height.')
     if (outline.length < 3) throw Error('A profile needs at least three corners.')
     const corners = outline.map(([x, y]) => ({ x, y, z }))
     const lines = corners.map((a, i) => k.makeLineEdge(a, corners[(i + 1) % corners.length]))

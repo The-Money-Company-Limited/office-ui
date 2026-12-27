@@ -92,5 +92,5 @@ export function orbit(canvas, draw) {
     fit()
   }
 
-  return { camera, home, zoom, frame, fit, restore, pose: () => [...direction().toArray(), camera.zoom] }
+  return { camera, home, zoom, frame, fit, restore, framing: () => bounds.clone(), pose: () => [...direction().toArray(), camera.zoom] }
 }

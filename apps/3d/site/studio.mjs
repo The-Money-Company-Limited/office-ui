@@ -1,6 +1,5 @@
-import { title } from './model.mjs'
-import { defaults } from './cad/parameters.mjs'
-import { engine, fingerprint, readPreview } from './view/engine.mjs'
+import { title, defaults, hash } from './view/source.mjs'
+import { engine, readPreview } from './view/engine.mjs'
 import { saveView, readView } from './view/links.mjs'
 import { scene } from './view/scene.mjs'
 import { dimensions, fill } from './view/dimensions.mjs'
@@ -18,7 +17,6 @@ function message(text) {
   $('notice').firstElementChild.textContent = text
 }
 
-const hash = await fingerprint()
 const [cache, saved] = await Promise.all([
   readPreview(hash),
   readView(hash).catch(error => { message(error.message + ' Showing the default model.') }),
@@ -26,7 +24,7 @@ const [cache, saved] = await Promise.all([
 const run = engine(cache)
 let stage
 try {
-  stage = scene($('model'), hit => inspect.select(hit))
+  stage = scene($('model'), hit => { if (valid) inspect.select(hit) })
 } catch {
   message('3D needs WebGL 2. Showing the default drawing. You can still export the default design.')
   $('model').hidden = $('camera').hidden = $('modes').hidden = $('bottom').hidden = true
@@ -41,7 +39,7 @@ const initial = stage ? saved : null
 let values = initial?.values ?? defaults
 let view = initial?.view ?? 'assembled'
 let amount = initial?.amount ?? 1
-let built
+let built, task
 let job, busy = false, valid = false, sharing = false, model
 
 if (stage) {
@@ -49,7 +47,7 @@ if (stage) {
     if (built) stage.slide(built, next)
     values = next
     schedule()
-  }, message)
+  }, actions)
 } else $('settings').hidden = true
 
 function tab() {
@@ -66,7 +64,11 @@ function travel() {
   $('travel').firstElementChild.textContent = section ? 'Cut along Y' : 'Separation'
   Object.assign($('amount'), { min: section ? 1 : 0, max: section ? 99 : 100, value: Math.round(amount * 100) })
   fill($('amount'))
-  $('travel').lastElementChild.textContent = section && model ? mm(model.cut) : Math.round(amount * 100) + '%'
+  const percent = Math.round(amount * 100) + '%'
+  $('travel').lastElementChild.textContent = section && model
+    ? mm(model.bounds.ymin + (model.bounds.ymax - model.bounds.ymin) * amount)
+    : percent
+  $('tip').hidden = !$('travel').hidden
   $('tip').textContent = view === 'print' ? '10 mm grid · Check fit and supports in your slicer' : 'Drag to rotate · Select a face to inspect'
 }
 
@@ -76,13 +78,14 @@ for (const button of modes) {
     view = button.dataset.view
     amount = view === 'section' ? 0.5 : 1
     tab()
+    travel()
     schedule()
   }
 }
 new ResizeObserver(tab).observe($('modes'))
 $('amount').oninput = () => {
   amount = $('amount').valueAsNumber / 100
-  fill($('amount'))
+  travel()
   schedule()
 }
 $('fit').onclick = () => stage.home()
@@ -94,10 +97,15 @@ function status(text, type = '') {
   $('status').className = type
   $('progress').hidden = !busy || !model
   $('progress').textContent = text
-  $('export').disabled = !valid || busy
-  $('share').disabled = !stage || sharing || $('export').disabled
-  $('measure').disabled = !valid
   $('drawing').setAttribute('aria-busy', busy)
+  actions()
+}
+
+function actions() {
+  const blocked = !model || (!valid && !busy) || $('inputs').matches(':invalid')
+  $('export').disabled = blocked || (busy && valid)
+  $('share').disabled = blocked || sharing || !stage
+  $('measure').disabled = !valid
 }
 
 function schedule(format) {
@@ -107,7 +115,7 @@ function schedule(format) {
     valid = false
     $('point').hidden = true
   }
-  if (!busy) processJobs()
+  if (!busy) task = processJobs()
   else status('Updating model…')
 }
 
@@ -124,16 +132,22 @@ async function processJobs() {
         download(data, next.format)
       } else if (!job) {
         const first = !model
-        model = data
-        modes[1].hidden = model.parts.length === 1
+        const previous = cache?.solid ?? model
+        if (previous && (data.parts.length !== previous.parts.length ||
+            data.parts.some((p, i) => p.id !== previous.parts[i].id))) {
+          throw Error('Keep the same part ids and order at every size.')
+        }
+        if (!data.parts.some(p => p.mesh)) throw Error('This section is empty. Move the cut.')
+        modes[1].hidden = data.parts.length === 1
         if (modes[1].hidden && view === 'exploded') view = 'assembled'
         tab()
+        stage?.show(data, view, amount)
+        model = data
         travel()
-        stage?.show(model, view, amount)
         inspect.show(model, view)
         if (first && initial) {
           stage.restore(initial.camera)
-          inspect.select({ id: initial.selected, point: initial.point })
+          inspect.select({ id: initial.selected, point: initial.point, face: initial.face })
         }
         $('loading').hidden = !!(cache || stage)
         $('modes').classList.add('ready')
@@ -156,10 +170,13 @@ async function processJobs() {
   status(model.parts.length === 1 ? 'One valid solid' : model.parts.length + ' solids · No overlap', 'ok')
 }
 
-$('files').onclick = event => {
+$('files').onclick = async event => {
   const button = event.target.closest('[data-format]')
-  if (!button || button.disabled || !valid || busy) return
+  if (!button || button.disabled) return
   $('files').hidePopover()
+  const requested = values
+  if (busy) await task
+  if (requested !== values || !valid || busy || button.disabled || $('export').disabled) return
   let format = button.dataset.format
   if (format === 'stl') format = (inspect.snapshot().selected || model.parts[0].id) + '.stl'
   schedule(format)
@@ -177,9 +194,12 @@ function download(bytes, format) {
 const link = $('link').querySelector('input')
 const copied = $('link').querySelector('[role=status]')
 $('share').onclick = async () => {
+  const requested = values
   sharing = $('share').disabled = true
   message()
   try {
+    if (busy) await task
+    if (!valid || busy || requested !== values || $('inputs').matches(':invalid')) return
     link.value = await saveView({ model: hash, values, view, amount, camera: stage.pose(), ...inspect.snapshot() })
     copied.textContent = ''
     $('link').showModal()
@@ -188,9 +208,10 @@ $('share').onclick = async () => {
     message('Could not save the view. ' + error.message)
   } finally {
     sharing = false
-    $('share').disabled = busy || !valid
+    actions()
   }
 }
+$('link').onclose = () => $('share').focus()
 $('copy').onclick = async () => {
   try {
     await navigator.clipboard.writeText(link.value)
@@ -202,4 +223,4 @@ $('copy').onclick = async () => {
 }
 
 job = { values, fraction: view === 'section' ? amount : undefined }
-await processJobs()
+task = processJobs()

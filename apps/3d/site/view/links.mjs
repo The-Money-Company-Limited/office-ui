@@ -1,3 +1,4 @@
+import { fields } from './source.mjs'
 import { validate } from '../cad/parameters.mjs'
 
 async function request(path, init) {
@@ -27,7 +28,7 @@ export async function readView(model) {
   if (!/^[A-Za-z0-9_-]{22}$/.test(id)) throw Error('The view link is incomplete.')
   const state = await request('/' + id)
   if (state.model !== model) throw Error('The model has changed since this view was saved.')
-  validate(state.values)
+  validate(fields, state.values)
   if (state.camera[3] < 0.5 || state.camera[3] > 6 ||
       (state.view === 'section' && (state.amount < 0.01 || state.amount > 0.99))) {
     throw Error('This view is outside the model’s viewing range.')

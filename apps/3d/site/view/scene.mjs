@@ -87,7 +87,7 @@ export function scene(canvas, picked) {
     if (!swap) return rig.frame(end, view)
 
     place(start)
-    const initial = new T.Box3().setFromObject(parts)
+    const initial = rig.framing()
     const begin = performance.now()
     function step(time) {
       // Exact step response for a unit mass, stiffness 540, damping 41.
@@ -117,6 +117,8 @@ export function scene(canvas, picked) {
 
   function slide(from, to) {
     if (mode !== 'assembled' || !model) return
+    cancelAnimationFrame(animation)
+    if (lift) place(0)
     const changed = Object.keys(from).filter(key => from[key] !== to[key])
     if (!changed.every(key => model.parts.some(p => p.slide?.[0] === key))) to = from
     for (const object of parts.children) {
@@ -142,11 +144,17 @@ export function scene(canvas, picked) {
   }
 
   canvas.addEventListener('pointerdown', event => {
-    press = event.isPrimary && event.button === 0 ? event : null
+    press = model && event.isPrimary && event.button === 0 ? event : null
   })
+  function moved(event) {
+    return !press || event.pointerId !== press.pointerId || Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) > 5
+  }
+  canvas.addEventListener('pointermove', event => { if (moved(event)) press = null })
   canvas.addEventListener('pointercancel', () => { press = null })
   canvas.addEventListener('pointerup', event => {
-    if (!press || Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) > 5) return
+    const dragged = moved(event)
+    press = null
+    if (dragged) return
     const b = canvas.getBoundingClientRect()
     const pos = new T.Vector2(2 * (event.clientX - b.left) / b.width - 1, 1 - 2 * (event.clientY - b.top) / b.height)
     ray.setFromCamera(pos, camera)
@@ -154,8 +162,8 @@ export function scene(canvas, picked) {
     if (!hit) return picked()
     const { object, point, faceIndex } = hit
     const { id, mesh } = object.userData.part
-    const surface = mesh.surfaces.find(s => faceIndex >= s.start && faceIndex < s.start + s.count)
-    picked({ id, point: object.worldToLocal(point.clone()).toArray(), surface })
+    const face = mesh.surfaces.findIndex(s => faceIndex >= s.start && faceIndex < s.start + s.count)
+    picked({ id, point: object.worldToLocal(point.clone()).toArray(), face: face < 0 ? undefined : face })
   })
 
   function position({ id, point }) {

@@ -1,15 +1,18 @@
 // Run against the exact staged site after tools/check.mjs.
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { context } from 'esbuild'
 import { chromium } from 'playwright-core'
 import { OcctKernel } from 'occt-wasm'
 
 const server = await context({ write: false })
+const servedir = await mkdtemp(join(tmpdir(), '3d-browser-'))
 let browser
 try {
-  const { port } = await server.serve({ host: '127.0.0.1', port: 0, servedir: resolve(process.argv[2]) })
+  await cp(resolve(process.argv[2]), servedir, { recursive: true })
+  const { port } = await server.serve({ host: '127.0.0.1', port: 0, servedir })
   browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
   const page = await browser.newPage({ viewport: { width: 1280, height: 840 }, reducedMotion: 'reduce' })
   const errors = []
@@ -19,10 +22,29 @@ try {
   assert.ok(await page.locator('canvas').isVisible())
   assert.equal(await page.locator('#parts button').count(), 6)
   const opening = page.getByRole('spinbutton').first()
+  await opening.fill('36.1')
+  await opening.press('Tab')
+  assert.ok(await page.locator('#inputs [role=alert]').first().isVisible())
+  assert.ok(await page.locator('#share').isDisabled())
+  assert.ok(await page.locator('#export').isDisabled())
+
+  // Republish before the first edit starts the worker. This tab must keep its original design.
+  await writeFile(join(servedir, 'model.mjs'), `
+export const title = 'Next design'
+export const dimensions = {}
+export function build({ box, part }) { part('new', box(10, 82, 20)) }
+`)
   await opening.fill('36')
-  await opening.press('Enter')
+  await page.locator('#export').click()
+  const [drawing] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('[data-format=svg]').click(),
+  ])
+  assert.match(await readFile(await drawing.path(), 'utf8'), /<svg\b/)
   await page.locator('#readings').getByText('36 mm', { exact: true }).waitFor()
+  await page.locator('[data-view=exploded]').click()
   await page.locator('[data-view=section]').click()
+  assert.equal(await page.locator('#amount').getAttribute('max'), '99')
   await page.locator('#amount').waitFor()
   await page.locator('#amount').press('ArrowRight')
   await page.locator('#status.ok').waitFor()
@@ -49,7 +71,7 @@ try {
     k[Symbol.dispose]()
   }
 
-  await page.setViewportSize({ width: 375, height: 812 })
+  await page.setViewportSize({ width: 320, height: 568 })
   await page.locator('#undo').click()
   await page.locator('#readings').getByText('24 mm', { exact: true }).waitFor()
   for (const mode of ['exploded', 'print', 'assembled']) {
@@ -57,8 +79,13 @@ try {
     await page.locator('#status.ok').waitFor()
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
+  const canvas = await page.locator('#model').boundingBox()
+  const camera = await page.locator('#camera').boundingBox()
+  assert.ok(canvas.x + canvas.width <= camera.x)
+  assert.equal(await page.locator('#fit').evaluate(button => getComputedStyle(button).transitionDuration), '0s')
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()
   await server.dispose()
+  await rm(servedir, { recursive: true, force: true })
 }

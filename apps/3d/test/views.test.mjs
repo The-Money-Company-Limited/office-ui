@@ -11,7 +11,7 @@ const origin = 'https://cad.test'
 const views = origin + '/api/views'
 const view = {
   model: 'a'.repeat(64), values: { outerDiameter: 32, wall: 1.5 }, view: 'section',
-  camera: [0, -0.6, 0.8, 1.3], selected: 'lid-1', point: [0, 2, 4], amount: 0.5,
+  camera: [0, -0.6, 0.8, 1.3], selected: 'lid-1', point: [0, 2, 4], face: 7, amount: 0.5,
 }
 
 function start(t, mode = 'live') {
@@ -61,6 +61,8 @@ test('rejects foreign origins, invalid values, arbitrary content and oversized s
     { model: 'a' }, { view: 'hidden' }, { amount: 2 }, { code: 'file' }, { values: [] },
     { values: { width: '1' } }, { values: { constructor: 0 } }, { values: { 'bad name': 3 } },
     { values: Object.fromEntries(Array.from({ length: 25 }, (_, i) => ['d' + i, i])) },
+    { camera: [0, 1, 0, 0.49] }, { camera: [0, 1, 0, 6.01] }, { amount: 0 }, { amount: 1 },
+    { face: 1.2 }, { face: -1 }, { point: undefined }, { face: '7' },
     { camera: [1, 2, 1, 3] }, { camera: [0, 1, 0, 0] }, { selected: undefined }, { point: [1, 2] },
   ]) {
     const response = await post(worker, JSON.stringify({ ...view, ...patch }))

@@ -1,18 +1,15 @@
-import { build, title } from '../model.mjs'
 import { shapes } from './shapes.mjs'
 import { validate } from './parameters.mjs'
 import { plate } from './plate.mjs'
 
 const colors = ['#bec8cc', '#ec652e', '#475564', '#e1ac4b', '#78aba6']
 
-export function assemble(k, values) {
-  validate(values)
+export function assemble(k, { build, title, fields }, values) {
+  validate(fields, values)
   k.releaseAll()
   const parts = []
   const measurements = []
   const ids = new Set()
-  const name = String(title).trim()
-  if (!name) throw Error('Give the model a title.')
 
   function part(id, handle, options = {}) {
     if (typeof id !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(id) || ids.has(id)) {
@@ -65,7 +62,7 @@ export function assemble(k, values) {
   const bounds = combinedBounds(parts.map(part => part.bounds))
   const stride = bounds.zmax - bounds.zmin + 6
   parts.forEach((p, i) => { p.explode ??= [0, 0, i * stride] })
-  return { title: name, parts, bounds, measurements, bed: plate(k, parts) }
+  return { title, parts, bounds, measurements, bed: plate(k, parts) }
 }
 
 function vector(values) {

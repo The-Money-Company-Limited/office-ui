@@ -30,14 +30,15 @@ test('author a new design in a standalone copy', async t => {
   const site = join(dir, 'site')
   await run(process.execPath, ['stage.mjs', site], { cwd: new URL('../', import.meta.url) })
   const recipe = pinAndPlate(0, -0.25, 0.25)
-  async function check(source, output) {
+  async function check(source, output, ...formats) {
     await writeFile(join(site, 'model.mjs'), source)
-    await run(process.execPath, ['tools/check.mjs', output], { cwd: site })
+    await run(process.execPath, ['tools/check.mjs', output, ...formats], { cwd: site })
   }
 
   await t.test('keeps 0.25 mm clearance in STEP and lays the pin on its side in 3MF', async t => {
     const output = join(dir, 'exports')
-    await check(recipe, output)
+    await check(recipe, output, 'views.svg')
+    assert.match(await readFile(join(output, 'views.svg'), 'utf8'), /<svg\b/)
     const k = await OcctKernel.init()
     t.after(() => k[Symbol.dispose]())
     const shape = k.importStep(await readFile(join(output, 'result.step'), 'utf8'))
@@ -74,7 +75,47 @@ test('author a new design in a standalone copy', async t => {
     assert.deepEqual(await readFile(join(site, 'views.png')), png)
   })
 
+  await t.test('prints sphere poles, cone tips and a horizontal roller on the bed', async () => {
+    const output = join(dir, 'round')
+    await check(`
+export const title = 'Curved surfaces'
+export const dimensions = {}
+export function build({ k, move, cylinder, part }) {
+  part('ball', k.makeSphere(6))
+  part('tip', move(k.makeCone(5, 0, 10), 20, 0, 0))
+  part('roller', cylinder(5, 3, 40), { print: [0, -90, 0] })
+}`, output, 'roller.stl')
+    const archive = unzipSync(await readFile(join(output, 'result.3mf')))
+    const model = strFromU8(archive['3D/3dmodel.model'])
+    const meshes = Array.from(model.matchAll(/<mesh>(.*?)<\/mesh>/gs), m => m[1])
+    assert.equal(meshes.length, 3)
+    for (const mesh of meshes) {
+      const z = Array.from(mesh.matchAll(/<vertex\b[^>]*\bz="([^"]+)"/g), m => Number(m[1]))
+      assert.equal(Math.min(...z), 0)
+      const edges = new Set()
+      for (const [, a, b, c] of mesh.matchAll(/<triangle v1="(\d+)" v2="(\d+)" v3="(\d+)"/g)) {
+        assert.equal(new Set([a, b, c]).size, 3)
+        for (const edge of [a + ',' + b, b + ',' + c, c + ',' + a]) {
+          assert.ok(!edges.has(edge))
+          edges.add(edge)
+        }
+      }
+      assert.ok(edges.size > 0)
+      for (const edge of edges) assert.ok(edges.has(edge.split(',').reverse().join(',')))
+    }
+    const file = await readFile(join(output, 'roller.stl'))
+    const triangles = file.readUInt32LE(80)
+    assert.equal(file.length, 84 + triangles * 50)
+    const heights = []
+    for (let i = 84; i < file.length; i += 50) {
+      for (const z of [20, 32, 44]) heights.push(file.readFloatLE(i + z))
+    }
+    assert.equal(Math.min(...heights), 0)
+    assert.ok(Math.abs(Math.max(...heights) - 10) < 0.025)
+  })
+
   for (const [name, source, output] of [
+    ['a negative length', recipe.replace('box(12.5', 'box(-12.5'), join(dir, 'negative')],
     ['overlapping material at the default', pinAndPlate(1, -8, 8), join(dir, 'clash')],
     ['overlap only at the upper limit', pinAndPlate(0, -0.25, 0.5), join(dir, 'limit')],
     ['exports inside the site', recipe, join(site, 'exports')],

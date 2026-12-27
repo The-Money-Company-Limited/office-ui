@@ -27,7 +27,9 @@ export function inspector(stage) {
     for (const [i, p] of parts.entries()) {
       const button = $('parts').children[i]
       button.firstChild.style.backgroundColor = p.color
-      button.querySelector('span').textContent = p.name
+      const label = button.querySelector('span')
+      label.textContent = p.name
+      label.dataset.size = size(p.bounds)
       button.lastChild.textContent = p.volume < 0.01 ? '<0.01' : volume.format(p.volume)
       button.disabled = !p.mesh
       button.title = p.mesh ? size(p.bounds) : 'Outside this section'
@@ -50,8 +52,11 @@ export function inspector(stage) {
   }
 
   function select(hit) {
+    if (!model) return
     const p = model.parts.find(p => p.id === hit?.id && p.mesh)
     const point = p && hit.point
+    const surface = point && p.mesh.surfaces[hit.face]
+    if (point && hit.face !== undefined && !surface) return select()
     if (point && ['x', 'y', 'z'].some((axis, i) =>
       point[i] < p.bounds[axis + 'min'] - 0.001 || point[i] > p.bounds[axis + 'max'] + 0.001)) {
       return select()
@@ -61,7 +66,7 @@ export function inspector(stage) {
     if (measuring) {
       selected = undefined
       if (!point || markers.length === 2) markers = []
-      if (point) markers.push(hit)
+      if (point) markers.push({ ...hit, surface })
       text = markers.length ? 'Select a second point' : 'Select two points on the model'
       if (markers.length === 2) {
         const [a, b] = markers.map(stage.position)
@@ -71,7 +76,7 @@ export function inspector(stage) {
     } else {
       markers = point ? [hit] : []
       if (p) {
-        const diameter = hit.surface?.diameter
+        const diameter = surface?.diameter
         text = p.name + ' · ' + (diameter ? '⌀ ' + mm(diameter) : size(p.bounds))
       }
     }
@@ -101,7 +106,7 @@ export function inspector(stage) {
   })
   return {
     show, select,
-    snapshot: () => ({ selected, point: selected ? markers[0]?.point : undefined }),
+    snapshot: () => ({ selected, point: selected ? markers[0]?.point : undefined, face: selected ? markers[0]?.face : undefined }),
   }
 }
 

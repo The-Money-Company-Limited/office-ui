@@ -1,6 +1,15 @@
-import { dimensions } from '../model.mjs'
+export function design({ title, dimensions, build }) {
+  if (typeof title !== 'string' || !title.trim()) throw Error('Give the model a title.')
+  if (!dimensions || typeof dimensions !== 'object' || Array.isArray(dimensions) || typeof build !== 'function') {
+    throw Error('Export dimensions and a build function from model.mjs.')
+  }
+  const fields = Object.entries(dimensions).map(field)
+  if (fields.length > 24) throw Error('Choose up to 24 dimensions to edit.')
+  const defaults = Object.fromEntries(fields.map(d => [d.key, d.value]))
+  return { title: title.trim(), build, fields, defaults }
+}
 
-export const fields = Object.entries(dimensions).map(([key, spec]) => {
+function field([key, spec]) {
   if (!/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/.test(key) || key in Object.prototype || key === 'prototype') {
     throw Error('Choose a simple parameter name instead of ' + key + '.')
   }
@@ -14,16 +23,14 @@ export const fields = Object.entries(dimensions).map(([key, spec]) => {
     throw Error('Choose a step for ' + label + ' that reaches both its default and maximum from the minimum.')
   }
   return { key, label, value, min, max, step }
-})
-if (fields.length > 24) throw Error('Choose up to 24 dimensions to edit.')
+}
+
 function onStep(n, min, step) {
   const ticks = (n - min) / step
   return Math.abs(ticks - Math.round(ticks)) < 1e-7
 }
 
-export const defaults = Object.fromEntries(fields.map(d => [d.key, d.value]))
-
-export function validate(values) {
+export function validate(fields, values) {
   if (!values || Array.isArray(values) || typeof values !== 'object' || Object.keys(values).length !== fields.length) {
     throw Error('Use exactly the dimensions in this model.')
   }

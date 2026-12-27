@@ -7,12 +7,16 @@ import { join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { kernelURL, loadKernel } from '../cad/kernel.mjs'
-import { defaults, fields } from '../cad/parameters.mjs'
+import { design } from '../cad/parameters.mjs'
 import { assemble } from '../cad/assembly.mjs'
 import { preview } from '../cad/preview.mjs'
 import { exportFile } from '../cad/export.mjs'
 
 const site = await realpath(fileURLToPath(new URL('..', import.meta.url)))
+const extra = process.argv[3]
+if (process.argv.length > 4 || (extra && extra !== 'views.svg' && !/^[a-z][a-z0-9-]{0,63}\.stl$/.test(extra))) {
+  throw Error('Use node tools/check.mjs OUTPUT [views.svg or PART.stl].')
+}
 const output = process.argv[2] ? resolve(process.argv[2]) : await mkdtemp(join(tmpdir(), '3d-exports-'))
 await mkdir(output, { recursive: true })
 const path = relative(site, await realpath(output))
@@ -21,9 +25,13 @@ const cache = join(site, 'preview.gz')
 await rm(cache, { force: true })
 await rm(join(site, 'views.png'), { force: true })
 
+const source = await readFile(join(site, 'model.mjs'))
+const hash = createHash('sha256').update(source).digest('hex')
+const recipe = design(await import('data:text/javascript;base64,' + source.toString('base64')))
+const { defaults, fields } = recipe
 const k = await loadKernel(await readFile(kernelURL))
 try {
-  const model = assemble(k, defaults)
+  const model = assemble(k, recipe, defaults)
   const { parts, bounds } = model
   const ids = parts.map(p => p.id).join(', ')
   const size = ['x', 'y', 'z'].map(a => mm(bounds[a + 'max'] - bounds[a + 'min']))
@@ -31,19 +39,19 @@ try {
   for (const p of parts) console.log(' ', p.id, mm(p.volume) + ' mm³')
   lengths(model)
 
-  const hash = createHash('sha256').update(await readFile(join(site, 'model.mjs'))).digest('hex')
   const solid = preview(k, model)
   const section = preview(k, model, 0.5)
   const data = gzipSync(JSON.stringify({ hash, solid, section }, compact))
   const step = exportFile(k, model, 'step')
   const print = exportFile(k, model, '3mf')
+  const additional = extra && exportFile(k, model, extra === 'views.svg' ? 'svg' : extra)
   const all = k.makeCompound(parts.map(p => p.shape))
   const drawing = await k.toMultiviewPNG(all, { width: 420, height: 320, strokeWidth: 1.5 })
 
   for (const { key, value, min, max } of fields) {
     for (const n of [min, max]) {
       if (n === value) continue
-      const variant = assemble(k, { ...defaults, [key]: n })
+      const variant = assemble(k, recipe, { ...defaults, [key]: n })
       if (variant.parts.map(p => p.id).join(', ') !== ids) throw Error('Keep the same part ids and order at every size.')
       exportFile(k, variant, '3mf')
       console.log(key + ' = ' + n + ' mm passed')
@@ -51,6 +59,7 @@ try {
     }
   }
   await Promise.all([
+    extra && writeFile(join(output, extra), additional),
     writeFile(join(output, 'result.step'), step),
     writeFile(join(output, 'result.3mf'), print),
     writeFile(join(output, 'views.png'), drawing),

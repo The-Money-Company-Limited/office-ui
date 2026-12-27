@@ -109,12 +109,12 @@ async function readBody(request) {
   }
 }
 
-const fields = ['model', 'values', 'view', 'camera', 'selected', 'point', 'amount']
+const fields = ['model', 'values', 'view', 'camera', 'selected', 'point', 'amount', 'face']
 const modes = ['assembled', 'exploded', 'section', 'print']
 
 function validView(data) {
   if (!data || typeof data !== 'object' || Object.keys(data).some(key => !fields.includes(key))) return false
-  const { model, values, view, camera, selected, point, amount } = data
+  const { model, values, view, camera, selected, point, amount, face } = data
   if (typeof model !== 'string' || !/^[0-9a-f]{64}$/.test(model) || !modes.includes(view)) return false
   if (!values || typeof values !== 'object' || Array.isArray(values)) return false
   const params = Object.entries(values)
@@ -124,9 +124,11 @@ function validView(data) {
     if (name === 'prototype' || Object.hasOwn(Object.prototype, name)) return false
   }
   if (!Number.isFinite(amount) || amount < 0 || amount > 1) return false
+  if (view === 'section' && (amount < 0.01 || amount > 0.99)) return false
+  if (face !== undefined && (!point || !Number.isSafeInteger(face) || face < 0)) return false
   if (selected !== undefined && (typeof selected !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(selected))) return false
   if (point !== undefined && (!selected || !vector(point, 3))) return false
-  return vector(camera, 4) && Math.abs(Math.hypot(...camera.slice(0, 3)) - 1) <= 0.001 && camera[3] > 0 && camera[3] <= 100
+  return vector(camera, 4) && Math.abs(Math.hypot(...camera.slice(0, 3)) - 1) <= 0.001 && camera[3] >= 0.5 && camera[3] <= 6
 }
 
 function vector(value, length) {

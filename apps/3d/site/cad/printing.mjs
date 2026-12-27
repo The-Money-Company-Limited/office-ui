@@ -23,7 +23,9 @@ function mesh(k, part) {
   let volume = 0
   for (let i = 0; i < indices.length; i += 3) {
     const tri = [vertex(indices[i]), vertex(indices[i + 1]), vertex(indices[i + 2])]
-    if (new Set(tri).size !== 3) throw Error(part.name + ' has a collapsed triangle. Check thin features.')
+    // At a sphere's pole or a cone's apex OCCT repeats the same vertex.
+    // The remaining triangles must still close and agree with the solid volume.
+    if (new Set(tri).size !== 3) continue
     const [a, b, c] = tri.map(id => vertices[id])
     const normal = cross(subtract(b, a), subtract(c, a))
     const length = Math.hypot(...normal)
@@ -45,6 +47,9 @@ function mesh(k, part) {
   if (Math.abs(volume - part.volume) > 0.005 * part.volume) {
     throw Error('The print mesh changes the volume of ' + part.name + ' by more than 0.5%. Check small features.')
   }
+  // A chord can miss the lowest point of a curved face by a few microns.
+  const bottom = vertices.reduce((z, p) => Math.min(z, p[2]), Infinity)
+  for (const v of vertices) v[2] = +(v[2] - bottom).toFixed(5)
   return { vertices, triangles }
 }
 

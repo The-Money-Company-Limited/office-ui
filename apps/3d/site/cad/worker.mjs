@@ -1,12 +1,14 @@
 import { kernelURL, loadKernel } from './kernel.mjs'
+import { design } from './parameters.mjs'
 import { assemble } from './assembly.mjs'
 import { preview } from './preview.mjs'
 import { exportFile } from './export.mjs'
 
-let kernel, key, model
+let kernel, key, model, recipe
 
-self.onmessage = async ({ data: { values, fraction, format } }) => {
+self.onmessage = async ({ data: { values, fraction, format, source } }) => {
   try {
+    recipe ??= design(await import(source))
     if (!kernel) {
       const response = await fetch(kernelURL)
       if (!response.ok) throw Error('Could not load the CAD engine. Check your connection.')
@@ -16,7 +18,7 @@ self.onmessage = async ({ data: { values, fraction, format } }) => {
     if (next !== key) {
       // A failed build releases the previous model's handles too.
       key = undefined
-      model = assemble(kernel, values)
+      model = assemble(kernel, recipe, values)
       key = next
     }
     if (format) {

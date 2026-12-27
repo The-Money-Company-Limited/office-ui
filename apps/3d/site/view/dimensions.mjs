@@ -1,4 +1,4 @@
-import { fields, defaults } from '../cad/parameters.mjs'
+import { fields, defaults } from './source.mjs'
 
 const $ = id => document.getElementById(id)
 
@@ -7,7 +7,7 @@ export function fill(input) {
   input.style.setProperty('--end', percent + '%')
 }
 
-export function dimensions(initial, update, message) {
+export function dimensions(initial, update, refresh) {
   let values = initial
   const history = [initial]
   let index = 0
@@ -27,13 +27,16 @@ export function dimensions(initial, update, message) {
   function buttons() {
     $('undo').disabled = index < 1
     $('redo').disabled = index === history.length - 1
-    $('reset').disabled = equal(values, defaults)
+    $('reset').disabled = equal(values, defaults) && !$('inputs').matches(':invalid')
+    refresh()
   }
 
-  function apply(next) {
+  function apply(next, changed) {
     values = next
     for (const [key, { field, slider }] of controls) {
+      if (changed && changed !== key) continue
       field.value = slider.value = values[key]
+      field.removeAttribute('aria-invalid')
       fill(slider)
     }
     buttons()
@@ -53,20 +56,30 @@ export function dimensions(initial, update, message) {
     }
     slider.setAttribute('aria-label', label + ' in millimetres')
     fill(slider)
-    slider.oninput = () => apply({ ...values, [key]: slider.valueAsNumber })
+    const hint = document.createElement('small')
+    hint.id = 'error-' + key
+    hint.textContent = 'Enter ' + min + ' to ' + max + ' mm in steps of ' + step + '.'
+    hint.setAttribute('role', 'alert')
+    field.setAttribute('aria-describedby', hint.id)
+    wrapper.append(hint)
+    slider.oninput = () => apply({ ...values, [key]: slider.valueAsNumber }, key)
     slider.onchange = commit
+    field.oninput = () => {
+      field.setAttribute('aria-invalid', !field.validity.valid)
+      buttons()
+    }
     field.onkeydown = event => {
-      if (event.key === 'Escape') field.value = values[key]
+      if (event.key === 'Escape') {
+        field.value = values[key]
+        field.removeAttribute('aria-invalid')
+        buttons()
+      }
       if (event.key === 'Enter' && !field.reportValidity()) return
       if (event.key === 'Enter' || event.key === 'Escape') field.blur()
     }
     field.onchange = () => {
-      if (!field.checkValidity()) {
-        message(label + ' must be ' + min + ' to ' + max + ' mm in steps of ' + step + ' mm. Kept ' + values[key] + ' mm.')
-        field.value = values[key]
-        return
-      }
-      apply({ ...values, [key]: field.valueAsNumber })
+      if (!field.validity.valid || values[key] === field.valueAsNumber) return
+      apply({ ...values, [key]: field.valueAsNumber }, key)
       commit()
     }
     controls.set(key, { field, slider })
