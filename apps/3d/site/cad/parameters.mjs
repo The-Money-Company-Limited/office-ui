@@ -1,4 +1,4 @@
-export function design({ title, dimensions, build }) {
+export function design({ title, dimensions, build, instructions }) {
   if (!printable(title)) throw Error('Give the model a printable title.')
   if (!dimensions || typeof dimensions !== 'object' || Array.isArray(dimensions) || typeof build !== 'function') {
     throw Error('Export dimensions and a build function from model.mjs.')
@@ -6,7 +6,7 @@ export function design({ title, dimensions, build }) {
   const fields = Object.entries(dimensions).map(field)
   if (fields.length > 24) throw Error('Choose up to 24 dimensions to edit.')
   const defaults = Object.fromEntries(fields.map(d => [d.key, d.value]))
-  return { title: title.trim(), build, fields, defaults }
+  return { title: title.trim(), build, fields, defaults, instructions }
 }
 
 // Labels must survive STEP, XML and the browser.

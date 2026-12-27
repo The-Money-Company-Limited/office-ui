@@ -1,33 +1,43 @@
-import { title, defaults, hash } from './view/source.mjs'
+import { published } from './view/source.mjs'
 import { engine, readPreview } from './view/engine.mjs'
 import { saveView, readView } from './view/links.mjs'
 import { scene } from './view/scene.mjs'
 import { dimensions, fill } from './view/dimensions.mjs'
 import { inspector, mm } from './view/inspect.mjs'
+import { documents } from './view/documents.mjs'
+import { workspace } from './view/workspace.mjs'
+import { segments } from './view/segments.mjs'
+import { cutLimit } from './cad/cuts.mjs'
 
 const $ = id => document.getElementById(id)
 const modes = Array.from(document.querySelectorAll('[data-view]'))
-document.title = title + ' · Cool 3D'
-document.querySelector('h1').textContent = title
+const tools = Array.from(document.querySelectorAll('[data-tool]'))
+const mark = segments($('modes'))
 $('about').onclick = () => $('info').showModal()
 $('notice').querySelector('button').onclick = () => { $('notice').hidden = true }
 
 function message(text) {
   $('notice').hidden = !text
-  $('notice').firstElementChild.textContent = text
+  $('notice').firstElementChild.textContent = text || ''
 }
 
+let loadError
 const [cache, saved] = await Promise.all([
-  readPreview(hash),
-  readView(hash).catch(error => { message(error.message + ' Showing the default model.') }),
+  readPreview(published.hash),
+  readView(published).catch(error => { loadError = error.message + ' Showing the default model.' }),
 ])
-const run = engine(cache)
-let stage
+let stage, model, job, task, controls, tool, beforeTool
+let doc, state, built, view, amount, initial
+let busy = false, valid = false, sharing = false
 try {
-  stage = scene($('model'), hit => { if (valid) inspect.select(hit) })
+  stage = scene($('model'), hit => {
+    if (!valid || busy) return
+    if (tool) tool.pick?.(hit)
+    else inspect.select(hit)
+  })
 } catch {
-  message('3D needs WebGL 2. Showing the default drawing. You can still export the default design.')
-  $('model').hidden = $('camera').hidden = $('modes').hidden = $('bottom').hidden = true
+  loadError = '3D needs WebGL 2. Showing the default drawing. You can still export the default design.'
+  for (const id of ['model','camera','modes','bottom','tools','open','settings']) $(id).hidden = true
   if (cache) $('fallback').hidden = false
   else {
     $('loading').textContent = '3D and the drawing are unavailable. Check the model and enable WebGL 2.'
@@ -35,27 +45,64 @@ try {
   }
 }
 const inspect = inspector(stage)
-const initial = stage ? saved : null
-let values = initial?.values ?? defaults
-let view = initial?.view ?? 'assembled'
-let amount = initial?.amount ?? 1
-let built, task, hasDraft
-let job, busy = false, valid = false, sharing = false, model
+const home = {
+  design: published, worker: engine(published, cache),
+  history: { items: [{ values: stage && saved ? saved.values : published.defaults, cuts: stage && saved?.cuts || [] }], index: 0 },
+  pose: stage && saved,
+}
 
-if (stage) {
-  hasDraft = dimensions(values, next => {
-    if (built) stage.slide(built, next)
-    values = next
-    schedule()
-  }, actions)
-} else $('settings').hidden = true
+function activate(next, prepared) {
+  doc = next
+  initial = doc.pose
+  view = initial?.view ?? 'assembled'
+  amount = initial?.amount ?? 1
+  built = model = undefined
+  valid = false
+  message()
+  inspect.clear()
+  const { design, history } = doc
+  state = history.items[history.index]
+  document.title = design.title + ' · Cool 3D'
+  document.querySelector('h1').textContent = design.title
+  $('close-file').hidden = $('local-note').hidden = doc === home
+  $('share').hidden = doc !== home
+  $('open').hidden = !stage || doc !== home
+  if (stage) {
+    controls = dimensions(design, history, next => {
+      if (built && built.cuts === next.cuts) stage.slide(built.values, next.values)
+      state = next
+      schedule()
+    }, actions, index => switchTool('cut', index))
+  }
+  if (prepared) {
+    show(prepared)
+    ready()
+    if (doc !== home) stage.home()
+  } else schedule()
+}
+
+function restoreHome() {
+  const prepared = home.parked
+  home.parked = undefined
+  activate(home, prepared)
+}
+
+documents((design, worker, current, prepared) => {
+  home.pose = pose()
+  home.parked = model
+  try {
+    activate({ design, worker, history: { items: [current], index: 0 } }, prepared)
+  } catch (error) {
+    restoreHome()
+    throw error
+  }
+}, () => {
+  doc.worker.stop()
+  restoreHome()
+}, message)
 
 function tab() {
-  const selected = modes.find(btn => btn.dataset.view === view)
-  for (const button of modes) button.setAttribute('aria-pressed', button === selected)
-  const slider = $('modes').firstElementChild
-  slider.style.width = selected.offsetWidth + 'px'
-  slider.style.transform = 'translateX(' + selected.offsetLeft + 'px)'
+  mark(modes.find(btn => btn.dataset.view === view))
 }
 
 function travel() {
@@ -83,7 +130,6 @@ for (const button of modes) {
     schedule()
   }
 }
-new ResizeObserver(tab).observe($('modes'))
 $('amount').oninput = () => {
   amount = $('amount').valueAsNumber / 100
   travel()
@@ -103,14 +149,55 @@ function status(text, type = '') {
 }
 
 function actions() {
-  const blocked = !model || (!valid && !busy) || $('inputs').matches(':invalid')
+  const invalid = $('inputs').matches(':invalid')
+  const blocked = !model || (!valid && !busy) || invalid || !!tool
   $('export').disabled = blocked || (busy && valid)
-  $('share').disabled = blocked || sharing || !stage
+  $('share').disabled = blocked || sharing || !stage || doc !== home
   $('measure').disabled = !valid
+  $('open').disabled = blocked || sharing || busy || !stage
+  $('close-file').disabled = busy || !!tool
+  $('controls').disabled = busy
+  for (const button of tools) {
+    const atLimit = button.dataset.tool === 'cut' && state.cuts.length >= cutLimit
+    button.disabled = busy || !valid || invalid || atLimit
+    button.title = atLimit ? 'Edit or remove one of the ' + cutLimit + ' existing cuts first.' : ''
+  }
+  for (const button of $('features').querySelectorAll('[data-edit]')) button.disabled = busy || !valid || invalid
+}
+
+function ready() {
+  busy = false
+  if (!valid) return status(model ? 'Last good view · Fix the edit' : 'Check the model', 'error')
+  status(model.parts.length === 1 ? 'One valid solid' : model.parts.length + ' solids · No overlap', 'ok')
+}
+
+function show(data) {
+  const baseline = model ?? (doc === home && cache?.solid)
+  if (baseline && (data.parts.length !== baseline.parts.length ||
+      data.parts.some((p, i) => p.id !== baseline.parts[i].id))) {
+    throw Error('Keep the same part ids and order at every size.')
+  }
+  if (!data.parts.some(p => p.mesh)) throw Error('This section is empty. Move the cut.')
+  modes[1].hidden = data.parts.length === 1
+  if (modes[1].hidden && view === 'exploded') view = 'assembled'
+  tab()
+  stage?.show(data, view, amount)
+  model = data
+  travel()
+  inspect.show(model, view)
+  controls?.parts(model.parts)
+  if (initial) {
+    stage.restore(initial.camera)
+    inspect.select({ id: initial.selected, point: initial.point, face: initial.face })
+    initial = undefined
+  }
+  $('loading').hidden = !!(cache || stage)
+  built = state
+  valid = true
 }
 
 function schedule(format) {
-  job = { values, fraction: view === 'section' ? amount : undefined, format }
+  job = { state, fraction: view === 'section' ? amount : undefined, format }
   message()
   if (!format) {
     valid = false
@@ -128,58 +215,116 @@ async function processJobs() {
     job = null
     status(next.format ? 'Preparing file…' : 'Checking model…')
     try {
-      const data = await run(next)
+      const data = await doc.worker.run(next)
       if (next.format) {
-        if (next.values !== values || hasDraft?.()) {
+        if (next.state !== state || controls?.hasDraft()) {
           message('The dimensions changed. Export again to use the new values.')
         } else download(data, next.format)
-      } else if (!job) {
-        const first = !model
-        const previous = cache?.solid ?? model
-        if (previous && (data.parts.length !== previous.parts.length ||
-            data.parts.some((p, i) => p.id !== previous.parts[i].id))) {
-          throw Error('Keep the same part ids and order at every size.')
-        }
-        if (!data.parts.some(p => p.mesh)) throw Error('This section is empty. Move the cut.')
-        modes[1].hidden = data.parts.length === 1
-        if (modes[1].hidden && view === 'exploded') view = 'assembled'
-        tab()
-        stage?.show(data, view, amount)
-        model = data
-        travel()
-        inspect.show(model, view)
-        if (first && initial) {
-          stage.restore(initial.camera)
-          inspect.select({ id: initial.selected, point: initial.point, face: initial.face })
-        }
-        $('loading').hidden = !!(cache || stage)
-        $('modes').classList.add('ready')
-        built = next.values
-        valid = true
-      }
+      } else if (!job) show(data)
     } catch (error) {
       if (!job) {
         if (valid) message('Export failed. ' + error.message)
         else {
-          if (built) stage?.slide(built, built)
+          if (built) stage?.slide(built.values, built.values)
           message(error.message)
           $('loading').hidden = true
         }
       }
     }
   }
-  busy = false
-  if (!valid) return status(model ? 'Last good view · Fix the edit' : 'Check the model', 'error')
-  status(model.parts.length === 1 ? 'One valid solid' : model.parts.length + ' solids · No overlap', 'ok')
+  ready()
 }
+
+for (const button of tools) button.onclick = () => switchTool(button.dataset.tool)
+
+async function switchTool(name, editIndex) {
+  if (busy || !valid || controls.hasDraft() || tool?.name === name) return
+  message()
+  if (name === 'design') {
+    if (!tool) return
+    tool.close()
+    tool = undefined
+    workspace('design', { model })
+    show(model)
+    stage.restore(beforeTool.camera)
+    inspect.select({ id: beforeTool.selected, point: beforeTool.point, face: beforeTool.face })
+    beforeTool = undefined
+    actions()
+    return
+  }
+
+  if (!tool) {
+    beforeTool = pose()
+    if (model.cut !== null) {
+      busy = true
+      document.querySelector('main').inert = true
+      status('Opening the full assembly…')
+      try {
+        beforeTool.full = await doc.worker.run({ state })
+      } catch (error) {
+        message(error.message)
+        return
+      } finally {
+        document.querySelector('main').inert = false
+        ready()
+      }
+    } else beforeTool.full = model
+  }
+  const hit = { id: tool ? tool.currentPart() : beforeTool.selected }
+  if (!tool && beforeTool.view !== 'section') {
+    hit.point = beforeTool.point
+    hit.face = beforeTool.face
+  }
+  tool?.close()
+  tool = workspace(name, { stage, model: beforeTool.full, design: doc.design, state, hit,
+    message, existing: state.cuts[editIndex], apply: cut => applyCut(cut, editIndex), finish: () => switchTool('design') })
+  actions()
+}
+
+async function applyCut(cut, index = state.cuts.length) {
+  if (busy) return
+  const next = { values: state.values, cuts: state.cuts.slice() }
+  next.cuts[index] = cut
+  busy = true
+  status('Checking the cut…')
+  try {
+    await doc.worker.run({ state: next })
+  } catch (error) {
+    ready()
+    message(error.message)
+    return
+  }
+  busy = false
+  initial = { camera: stage.pose(), selected: cut.part }
+  tool.close()
+  tool = beforeTool = undefined
+  workspace('design', { model })
+  view = 'assembled'
+  amount = 1
+  controls.edit(next)
+  await task
+  tools[0].focus({ preventScroll: true })
+}
+
+document.addEventListener('keydown', event => {
+  if (document.querySelector('main').inert || document.querySelector('dialog[open],:popover-open')) return
+  if (tool && event.key === 'Escape') {
+    switchTool('design')
+    return
+  }
+  if (!tool && !event.target.matches('input[type=number]') && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+    event.preventDefault()
+    $(event.shiftKey ? 'redo' : 'undo').click()
+  }
+})
 
 $('files').onclick = async event => {
   const button = event.target.closest('[data-format]')
   if (!button || button.disabled) return
   $('files').hidePopover()
-  const requested = values
+  const requested = state
   if (busy) await task
-  if (requested !== values || !valid || busy || button.disabled || $('export').disabled) return
+  if (requested !== state || !valid || busy || button.disabled || $('export').disabled) return
   let format = button.dataset.format
   if (format === 'stl') format = (inspect.snapshot().selected || model.parts[0].id) + '.stl'
   schedule(format)
@@ -187,7 +332,7 @@ $('files').onclick = async event => {
 
 function download(bytes, format) {
   const a = document.createElement('a')
-  const name = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  const name = doc.design.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
   a.download = format.endsWith('.stl') ? format : (name || 'model') + '.' + format
   a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }))
   a.click()
@@ -196,20 +341,27 @@ function download(bytes, format) {
 
 const link = $('link').querySelector('input')
 const copied = $('link').querySelector('[role=status]')
+function pose() {
+  return { view, amount, camera: stage.pose(), ...inspect.snapshot() }
+}
+
 function snapshot() {
-  return JSON.stringify({ model: hash, values, view, amount, camera: stage.pose(), ...inspect.snapshot() })
+  return JSON.stringify({ model: published.hash, values: state.values,
+    cuts: state.cuts.length ? state.cuts : undefined, ...pose() })
 }
 
 $('share').onclick = async () => {
-  const requested = values
-  sharing = $('share').disabled = true
+  const requested = state
+  sharing = true
+  actions()
   message()
   try {
     if (busy) await task
-    if (!valid || busy || requested !== values || hasDraft()) return
-    const state = snapshot()
-    const url = await saveView(state)
-    if (!valid || busy || hasDraft() || state !== snapshot()) {
+    if (!valid || busy || requested !== state || controls.hasDraft() || tool || doc !== home) return
+    const stateText = snapshot()
+    const url = await saveView(stateText)
+    if (document.querySelector('dialog[open]')) return
+    if (!valid || busy || controls.hasDraft() || tool || doc !== home || stateText !== snapshot()) {
       message('The view changed while saving. Share again to get a link to this view.')
       return
     }
@@ -235,5 +387,5 @@ $('copy').onclick = async () => {
   }
 }
 
-job = { values, fraction: view === 'section' ? amount : undefined }
-task = processJobs()
+activate(home)
+if (loadError) message(loadError)

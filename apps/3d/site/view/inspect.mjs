@@ -109,13 +109,22 @@ export function inspector(stage) {
     select()
   }
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && model && !document.querySelector('dialog[open], :popover-open')) {
+    if (event.key === 'Escape' && model && $('workspace').hidden && !document.querySelector('dialog[open], :popover-open')) {
       measuring = false
       select()
     }
   })
+  function clear() {
+    measuring = false
+    select()
+    model = undefined
+    $('parts').replaceChildren()
+    $('stl').textContent = 'Select a part'
+    $('stl').parentNode.disabled = true
+  }
+
   return {
-    show, select,
+    show, select, clear,
     snapshot: () => ({ selected, point: selected ? markers[0]?.point : undefined, face: selected ? markers[0]?.face : undefined }),
   }
 }

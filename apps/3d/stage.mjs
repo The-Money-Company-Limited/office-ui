@@ -33,14 +33,16 @@ await Promise.all([
   }),
   bundle('display', `
     export {
-      Box3, BufferGeometry, CanvasTexture, Color, DirectionalLight, EdgesGeometry, Float32BufferAttribute,
-      Group, HemisphereLight, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-      NeutralToneMapping, OrthographicCamera, PCFShadowMap, PlaneGeometry, PMREMGenerator, Raycaster, Scene, ShadowMaterial,
+      ArrowHelper, Box3, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, EdgesGeometry, Euler, Float32BufferAttribute,
+      Group, HemisphereLight, LineBasicMaterial, LineSegments, Matrix3, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+      NeutralToneMapping, OrthographicCamera, PCFShadowMap, PlaneGeometry, PMREMGenerator, Quaternion, Raycaster, Scene, ShadowMaterial,
       Uint32BufferAttribute, Vector2, Vector3, WebGLRenderer
     } from 'three'
     export { OrbitControls } from 'three/addons/controls/OrbitControls.js'
     export { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
   `),
+  bundle('rapier', "export { default } from '@dimforge/rapier3d-compat'"),
+  copyFile(join(here, 'node_modules/@dimforge/rapier3d-compat/LICENSE'), join(notices, 'rapier.txt')),
   bundle('zip', "export { zipSync, strToU8 } from 'fflate'"),
   bundle('occt', "export { OcctKernel } from 'occt-wasm'", ['./occt-wasm.js']),
   copyFile(join(occt, 'dist/occt-wasm.js'), join(vendor, 'occt-wasm.js')),

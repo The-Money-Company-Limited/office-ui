@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
+import { validateCuts } from './site/cad/cuts.mjs'
 import { validate } from './site/cad/parameters.mjs'
 
 const day = 24 * 60 * 60 * 1000
@@ -143,7 +144,7 @@ async function readBody(request) {
   }
 }
 
-const fields = ['model', 'values', 'view', 'camera', 'selected', 'point', 'amount', 'face']
+const fields = ['model', 'values', 'view', 'camera', 'selected', 'point', 'amount', 'face', 'cuts']
 const modes = ['assembled', 'exploded', 'section', 'print']
 
 function validView(data, schema) {
@@ -153,6 +154,7 @@ function validView(data, schema) {
   if (view === 'exploded' && schema.parts.length < 2) return false
   try {
     validate(schema.fields, values)
+    if (data.cuts !== undefined) validateCuts(data.cuts, schema.parts)
   } catch {
     return false
   }

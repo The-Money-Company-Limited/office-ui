@@ -1,4 +1,5 @@
 @import url('view/dialog.css');
+@import url('view/workspace.css');
 
 :root {
   --ink: #1c2023;
@@ -168,7 +169,17 @@ footer a { font-size: 11px; width: fit-content; color: var(--soft) }
   #parts button[aria-pressed=true] span::after { content: attr(data-size); display: block; font-size: 12px; font-weight: 450; color: var(--soft) }
   input[type=range] { height: 32px }
 }
+@media (max-width:800px) and (min-height:550px) {
+  main:has(#workspace:not([hidden])) { display: flex; flex-direction: column; overflow: hidden }
+  main:has(#workspace:not([hidden])) #stage { height: clamp(188px,37svh,430px); flex: none }
+  main:has(#workspace:not([hidden])) aside { overflow-y: auto }
+}
+@media (max-width:800px) and (min-height:720px) {
+  main { display: flex; flex-direction: column; overflow: hidden }
+  #stage { height: clamp(316px,44svh,510px); flex: none }
+  aside { overflow-y: auto }
+}
 @media (prefers-reduced-motion: reduce) {
-  *, button, #progress, #modes.ready i { transition: none; animation: none }
+  *, button, #progress, #modes.ready i, .segments.ready i { transition: none; animation: none }
   button:active:enabled { transform: none }
 }

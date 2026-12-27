@@ -183,6 +183,9 @@ export const dimensions = {}
 export function build({ prism, part }) { part('plate', prism([[0, 0], [2, 0], [NaN, 3]], 5)) }
 `, join(dir, 'profile')],
     ['a control character in a part name', recipe.replace('print: [0, 90, 0]', "name: 'Pin\\u000btip'"), join(dir, 'bad-xml')],
+    ['steps that duplicate one part and omit another',
+      recipe + "\nexport const instructions = [['pin', 'Start'], ['pin', 'Finish']]", join(dir, 'bad-guide')],
+    ['a gap in the assembly steps', recipe + "\nexport const instructions = [['plate', 'Start'], ,]", join(dir, 'sparse-guide')],
     ['a negative length', recipe.replace('box(12.5', 'box(-12.5'), join(dir, 'negative')],
     ['coincident micrometre solids', `
 export const title = 'Tiny'

@@ -10,8 +10,8 @@ export function scene(canvas, picked) {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   const world = new T.Scene()
-  const parts = new T.Group(), ground = new T.Group()
-  world.add(parts, ground)
+  const parts = new T.Group(), ground = new T.Group(), helpers = new T.Group()
+  world.add(parts, ground, helpers)
   const key = illuminate(world, renderer)
   const ray = new T.Raycaster()
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -39,6 +39,7 @@ export function scene(canvas, picked) {
   function show(data, view, amount) {
     cancelAnimationFrame(animation)
     animation = press = undefined
+    dispose(helpers)
     const swap = data === model && mode !== view && ['assembled', 'exploded'].includes(view) &&
       ['assembled', 'exploded'].includes(mode) && !reduced.matches
     const target = view === 'exploded' ? amount : 0
@@ -74,17 +75,7 @@ export function scene(canvas, picked) {
         place(target)
       }
     }
-    const center = end.getCenter(new T.Vector3())
-    const radius = end.getSize(new T.Vector3()).length()
-    key.target.position.copy(center)
-    key.position.copy(center).add(new T.Vector3(-1, -1.5, 3).multiplyScalar(radius))
-    const shadow = key.shadow.camera
-    shadow.left = shadow.bottom = -radius * 0.65
-    shadow.right = shadow.top = radius * 0.65
-    shadow.near = radius
-    shadow.far = radius * 6
-    shadow.updateProjectionMatrix()
-    key.shadow.normalBias = radius / 3000
+    light(end)
     if (!swap) return rig.frame(end, view)
 
     place(start)
@@ -100,6 +91,54 @@ export function scene(canvas, picked) {
       animation = t < 0.3 ? requestAnimationFrame(step) : undefined
     }
     animation = requestAnimationFrame(step)
+  }
+
+  function light(box) {
+    const center = box.getCenter(new T.Vector3())
+    const radius = box.getSize(new T.Vector3()).length()
+    key.target.position.copy(center)
+    key.position.copy(center).add(new T.Vector3(-1, -1.5, 3).multiplyScalar(radius))
+    const shadow = key.shadow.camera
+    shadow.left = shadow.bottom = -radius * 0.65
+    shadow.right = shadow.top = radius * 0.65
+    shadow.near = radius
+    shadow.far = radius * 6
+    shadow.updateProjectionMatrix()
+    key.shadow.normalBias = radius / 3000
+  }
+
+  // Reuse the renderer and orbit controls. Each tool gets fresh objects for its annotations.
+  function study(data) {
+    markers = []
+    show({ ...data }, 'assembled', 0)
+    return {
+      objects: parts.children, ground, helpers, draw: requestDraw, illustrate,
+      frame(box) {
+        light(box)
+        rig.frame(box, 'assembled')
+      },
+    }
+  }
+
+  // Render the printable guide only when the browser asks for it. Keep one camera across the steps.
+  function illustrate(rows, arrange) {
+    const original = renderer.getSize(new T.Vector2())
+    const camera = rig.illustration(1.6)
+    try {
+      renderer.setSize(384, 240, false)
+      for (const [index, row] of Array.from(rows).entries()) {
+        arrange(index)
+        renderer.render(world, camera)
+        const image = document.createElement('canvas')
+        image.width = 384
+        image.height = 240
+        image.getContext('2d').drawImage(canvas, 0, 0, image.width, image.height)
+        row.prepend(image)
+      }
+    } finally {
+      renderer.setSize(original.x, original.y, false)
+      requestDraw()
+    }
   }
 
   function place(fraction) {
@@ -160,7 +199,7 @@ export function scene(canvas, picked) {
     const b = canvas.getBoundingClientRect()
     const pos = new T.Vector2(2 * (event.clientX - b.left) / b.width - 1, 1 - 2 * (event.clientY - b.top) / b.height)
     ray.setFromCamera(pos, camera)
-    const [hit] = ray.intersectObjects(parts.children, false)
+    const [hit] = ray.intersectObjects(parts.children.filter(o => o.visible), false)
     if (!hit) return picked()
     const { object, point, faceIndex } = hit
     const { id, mesh } = object.userData.part
@@ -206,7 +245,7 @@ export function scene(canvas, picked) {
     }
   }
 
-  return { show, slide, highlight, position, home: rig.home, zoom: rig.zoom, pose: rig.pose, restore: rig.restore }
+  return { show, slide, study, highlight, position, home: rig.home, zoom: rig.zoom, pose: rig.pose, restore: rig.restore }
 }
 
 const white = new T.Color(0xffffff)

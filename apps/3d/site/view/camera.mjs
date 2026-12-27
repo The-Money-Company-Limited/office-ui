@@ -30,18 +30,32 @@ export function orbit(canvas, draw) {
     controls.update()
   }
 
+  function projected(size, forward, aspect) {
+    const extent = axis => Math.abs(size.x * axis.x) + Math.abs(size.y * axis.y) + Math.abs(size.z * axis.z)
+    const right = camera.up.clone().cross(forward).normalize()
+    const up = forward.clone().cross(right).normalize()
+    return Math.max(extent(up), extent(right) / aspect)
+  }
+
+  function illustration(aspect) {
+    const lens = camera.clone()
+    const size = bounds.getSize(new T.Vector3())
+    const centre = bounds.getCenter(new T.Vector3())
+    lens.zoom = 1
+    lens.position.copy(centre).addScaledVector(start, 3 * size.length())
+    lens.lookAt(centre)
+    lens.bottom = -(lens.top = projected(size, start, aspect) * 0.55)
+    lens.left = -(lens.right = lens.top * aspect)
+    lens.updateProjectionMatrix()
+    return lens
+  }
+
   function fit() {
-    if (bounds.isEmpty()) return
+    if (bounds.isEmpty() || !canvas.clientWidth || !canvas.clientHeight) return
     // Keep a steady scale while orbiting until the projected part would leave the frame.
     const size = bounds.getSize(new T.Vector3())
-    const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)
-    const extent = axis => Math.abs(size.x * axis.x) + Math.abs(size.y * axis.y) + Math.abs(size.z * axis.z)
-    function projected(forward) {
-      const right = camera.up.clone().cross(forward).normalize()
-      const up = forward.clone().cross(right).normalize()
-      return Math.max(extent(up), extent(right) / aspect)
-    }
-    const height = Math.max(0.62 * projected(presets[mode]), 0.54 * projected(direction()), size.length() * 0.26)
+    const aspect = canvas.clientWidth / canvas.clientHeight
+    const height = Math.max(0.62 * projected(size, presets[mode], aspect), 0.54 * projected(size, direction(), aspect), size.length() * 0.26)
     camera.left = -(camera.right = height * aspect)
     camera.bottom = -(camera.top = height)
     camera.updateProjectionMatrix()
@@ -94,5 +108,5 @@ export function orbit(canvas, draw) {
     fit()
   }
 
-  return { camera, home, zoom, frame, fit, restore, framing: () => bounds.clone(), pose: () => [...direction().toArray(), camera.zoom] }
+  return { camera, home, zoom, frame, fit, restore, illustration, framing: () => bounds.clone(), pose: () => [...direction().toArray(), camera.zoom] }
 }

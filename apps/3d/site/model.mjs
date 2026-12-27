@@ -6,6 +6,16 @@ export const dimensions = {
   bore: ['Mounting holes', 6, 4, 8, 0.5],
 }
 
+// One entry per part in assembly order. Positions illustrate the fit, not a fastening system.
+export const instructions = [
+  ['frame', 'Set the frame on its broad base with the tall fixed jaw on the left. The two raised rails face up.'],
+  ['fixed-pad', 'Align the first pad with the two holes on the inside of the fixed jaw. The wider recesses face the gap.'],
+  ['moving-jaw', 'Rest the dark jaw across both rails. Face the round spindle socket toward the right bearing.'],
+  ['moving-pad', 'Align the second pad with the moving jaw so the two recessed faces oppose each other. Check the gap.'],
+  ['handwheel', 'Hold the wheel outside the right bearing with its wide recess facing outward. Centre the bore on the bearing.'],
+  ['spindle', 'Pass the narrow end through the wheel and bearing into the moving jaw. The head sits in the recess. These smooth surfaces show fit only. There are no threads or fasteners.'],
+]
+
 export function build({ k, box, roundBox, cylinder, prism, rotate, move, union, cut, part, measure }, { width, bore }) {
   const side = width / 2
   const jaw = -31

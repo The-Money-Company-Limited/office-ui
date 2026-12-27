@@ -6,5 +6,6 @@ if (!response.ok) throw Error('The model source is missing. Republish the comple
 const bytes = await response.arrayBuffer()
 const digest = await crypto.subtle.digest('SHA-256', bytes)
 export const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
-export const source = URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' }))
-export const { title, fields, defaults } = design(await import(source))
+const source = URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' }))
+const { title, fields, defaults } = design(await import(source))
+export const published = { title, fields, defaults, source, hash }

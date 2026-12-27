@@ -1,4 +1,3 @@
-import { fields } from './source.mjs'
 import { validate } from '../cad/parameters.mjs'
 
 async function request(path, init) {
@@ -22,12 +21,12 @@ export async function saveView(body) {
   return url.href
 }
 
-export async function readView(model) {
+export async function readView({ hash, fields }) {
   const id = new URL(location.href).searchParams.get('v')
   if (id === null) return
   if (!/^[A-Za-z0-9_-]{22}$/.test(id)) throw Error('The view link is incomplete.')
   const state = await request('/' + id)
-  if (state.model !== model) throw Error('The model has changed since this view was saved.')
+  if (state.model !== hash) throw Error('The model has changed since this view was saved.')
   validate(fields, state.values)
   if (state.camera[3] < 0.5 || state.camera[3] > 6 ||
       (state.view === 'section' && (state.amount < 0.01 || state.amount > 0.99))) {
