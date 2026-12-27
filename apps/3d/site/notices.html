@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Software and source · Cool 3D</title>
+
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<style>
+body{font-family:system-ui,sans-serif;color:#1d2225}a{color:#1f587b}main{width:min(700px,89vw);margin:6vh auto;font-size:16px;line-height:1.66;overflow-wrap:anywhere}
+h1{font-size:clamp(28px,5vw,44px);margin:36px 0 8px}h2{font-size:21px;margin:32px 0 8px;letter-spacing:-.035em}p{margin:.85em 0}
+</style>
+</head>
+<body><main>
+<a href="./">← Back to the model</a>
+<h1>Software and source</h1>
+<p>This software uses facilities of the Open CASCADE Technology software. The CAD engine runs on your device.</p>
+<h2>Solid geometry</h2>
+<p><a href="https://github.com/andymai/occt-wasm/tree/v5.29.0">occt-wasm 5.29.0</a> provides bindings and a WebAssembly build of <a href="https://github.com/andymai/OCCT/tree/e9a3596c0854df050ce5a07a8da89f3df071c081">Open CASCADE Technology 8</a>. The package’s binary is gzip-compressed without changing its contents. The JavaScript loads that file separately.</p>
+<p>Download the <a href="https://github.com/andymai/OCCT/archive/e9a3596c0854df050ce5a07a8da89f3df071c081.tar.gz">OCCT source</a> and <a href="https://github.com/andymai/occt-wasm/archive/refs/tags/v5.29.0.tar.gz">wrapper source</a>. See the <a href="vendor/licenses/SOURCE.txt">exact revisions and rebuild instructions</a>. To replace the library in a local copy, build the matching package, gzip its <code>occt-wasm.wasm</code> to <code>vendor/kernel.gz</code>, update the package’s JavaScript if necessary and run <code>node tools/check.mjs</code> again.</p>
+<p>Read the <a href="vendor/licenses/LICENSE_LGPL_21.txt">GNU LGPL 2.1</a> and <a href="vendor/licenses/OCCT_LGPL_EXCEPTION.txt">OCCT exception</a>, the wrapper’s <a href="vendor/licenses/LICENSE-MIT">MIT</a> or <a href="vendor/licenses/LICENSE-APACHE">Apache 2.0</a> terms and the <a href="vendor/licenses/LICENSE_RAPIDJSON.txt">RapidJSON notice</a>.</p>
+<h2>Display and packaging</h2>
+<p>The renderer bundles <a href="https://github.com/mrdoob/three.js/tree/r188">Three.js 0.188.0</a> with OrbitControls and RoomEnvironment. Read its <a href="vendor/licenses/three.txt">MIT license</a>. <a href="https://github.com/101arrowz/fflate">fflate 0.8.4</a> writes the 3MF archive. Read its <a href="vendor/licenses/fflate.txt">MIT license</a>.</p>
+<p>Keep these notices with the files when you copy the template.</p>
+</main></body></html>

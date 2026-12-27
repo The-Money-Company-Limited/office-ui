@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cool 3D</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="preload" href="preview.gz" as="fetch" crossorigin>
+  <link rel="modulepreload" href="vendor/display.mjs">
+</head>
+<body>
+<header>
+  <button id="about" aria-label="About Cool 3D" title="About Cool 3D"><img src="mark.svg" width="27" height="27" alt=""><span>Cool 3D</span></button>
+  <h1>Model</h1>
+  <div class="actions">
+    <button id="share" disabled><svg viewBox="0 0 24 24"><path d="m14 10-4 4m-1.5-5.5 3-3a5 5 0 0 1 7 7l-3 3m0-1-3 3a5 5 0 0 1-7-7l3-3"/></svg>Share<span> view</span></button>
+    <button id="export" class="primary" popovertarget="files" disabled>Export<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  </div>
+  <div id="files" popover>
+    <button data-format="step"><b>STEP</b>Assembled solids</button>
+    <button data-format="3mf"><b>3MF</b>Print layout</button>
+    <button data-format="stl"><b>STL</b><span id="stl">Select a part</span></button>
+    <button data-format="svg"><b>SVG</b>Four-view drawing</button>
+    <p>All dimensions in millimetres. Check fit, supports and material before printing.</p>
+  </div>
+</header>
+<main>
+  <section id="stage" aria-label="Model workspace">
+    <div id="modes" role="group" aria-label="Model view">
+      <i></i>
+      <button data-view="assembled" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m3 7 9-5 9 5v10l-9 5-9-5Zm0 0 9 5 9-5m-9 5v10"/></svg>Assembled</button>
+      <button data-view="exploded" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m2 6 10-4 10 4-10 4zM2 12l10 4 10-4M2 18l10 4 10-4"/></svg>Exploded</button>
+      <button data-view="section" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 4H4v16h4m8-16h4v16h-4M12 2v20m4-12 4-4m-4 10 4-4"/></svg>Section</button>
+      <button data-view="print" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m2 16 10-5 10 5-10 5zM7 18l10-5m-10 0 10 5M8 2h8v4l-4 3-4-3z"/></svg>Print bed</button>
+    </div>
+    <div id="drawing">
+      <canvas id="model" tabindex="0" aria-label="3D model. Drag or use arrow keys to rotate, plus and minus to zoom, Home to reset. Select a part to inspect a face."></canvas>
+      <svg id="markers" aria-hidden="true"></svg>
+      <img id="fallback" src="views.png" loading="lazy" alt="Default model in four engineering views" hidden>
+      <div id="loading" role="status">Opening the model…</div>
+      <div id="progress" hidden></div>
+    </div>
+    <div id="camera" role="group" aria-label="View tools">
+      <button id="measure" aria-pressed="false" aria-label="Measure between points" title="Measure between points"><svg viewBox="0 0 24 24"><path d="M2 16 16 2l6 6L8 22ZM6 12l3 3m0-6 2 2m1-5 3 3"/></svg></button>
+      <button id="fit" title="Reset camera (Home)" aria-label="Reset camera"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <button id="in" title="Zoom in (+)" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+      <button id="out" title="Zoom out (−)" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    </div>
+    <div id="bottom">
+      <svg id="axes" viewBox="-40 -40 80 80" aria-hidden="true">
+        <g color="#c34623"><line/><text>X</text></g>
+        <g color="#277e61"><line/><text>Y</text></g>
+        <g color="#325fb6"><line/><text>Z</text></g>
+      </svg>
+      <div class="context">
+        <div id="point" role="status" hidden></div>
+        <label id="travel" hidden><span></span><input type="range" id="amount"><output></output></label>
+        <span id="tip">Drag to rotate · Select a face to inspect</span>
+      </div>
+      <span id="scale"></span>
+    </div>
+    <div id="notice" role="alert" hidden><span></span><button aria-label="Dismiss message">×</button></div>
+  </section>
+
+  <aside aria-label="Edit the model">
+    <section id="settings">
+      <div class="row">
+        <h2>Dimensions</h2>
+        <button id="undo" title="Undo (⌘/Ctrl Z)" aria-label="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M5 10h10a5 5 0 0 1 0 10h-2"/></svg></button>
+        <button id="redo" title="Redo (⌘/Ctrl Shift Z)" aria-label="Redo" disabled><svg viewBox="0 0 24 24"><path d="m15 5 5 5-5 5m4-5H9a5 5 0 0 0 0 10h2"/></svg></button>
+        <button id="reset" disabled>Reset</button>
+      </div>
+      <form id="inputs"></form>
+    </section>
+    <section>
+      <div class="row"><h2>Parts <small id="count"></small></h2><span class="unit">mm³</span></div>
+      <div id="parts" role="group" aria-label="Select a part"></div>
+    </section>
+    <section id="checks">
+      <h2>Measurements</h2>
+      <dl id="readings"></dl>
+    </section>
+    <footer>
+      <div id="status" role="status">Checking model…</div>
+      <a href="notices.html" target="_blank" rel="noopener">Open CASCADE Technology</a>
+    </footer>
+  </aside>
+</main>
+<dialog id="link" aria-labelledby="share-title">
+  <form method="dialog"><h2 id="share-title">Share this view</h2><button aria-label="Close">×</button></form>
+  <p>People with access to this site can open these dimensions and camera settings for 30 days. Changing the model file invalidates the link. Ruler measurements stay in this tab. The site limits shared links by network address.</p>
+  <div class="row"><input readonly aria-label="View link"><button id="copy" class="primary">Copy link</button></div>
+  <p role="status"></p>
+</dialog>
+<dialog id="info" aria-labelledby="info-title">
+  <form method="dialog"><h2 id="info-title">Cool 3D</h2><button aria-label="Close">×</button></form>
+  <p>Drag to rotate or use the arrow keys. Zoom with + and −. Press Home to return. Select a cylindrical face to see its diameter.</p>
+  <p>Use the ruler to pick two points. It also shows the assembled spacing between parallel planes or cylinder axes, even in the exploded view.</p>
+  <p>Add dimensions and parts in <a href="model.mjs" download>model.mjs</a>. Ask your agent to use <code>cool skill 3d</code> to make a private copy of the template.</p>
+  <p>Edits here stay in this tab. Share a view to save a configuration or export it for another CAD tool. Check the design before fabrication.</p>
+  <div class="row"><a href="template.md" download>Authoring guide ↓</a><a href="notices.html" target="_blank" rel="noopener">Software and source</a></div>
+</dialog>
+<script type="module">
+  import('./studio.mjs').catch(error => {
+    document.getElementById('loading').textContent = 'Could not open this model. ' + error.message
+  })
+</script>
+</body>
+</html>

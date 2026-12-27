@@ -1,0 +1,28 @@
+#files, dialog {
+  border: 1px solid #16191f1f; background: white; padding: 6px; border-radius: 15px;
+  color: var(--ink); box-shadow: 0 3px 9px #17253709, 0 12px 35px #17253717;
+  transition: opacity var(--fade), transform var(--fade), display var(--fade) allow-discrete, overlay var(--fade) allow-discrete;
+  opacity: 0;
+}
+#files { inset: 54px 16px auto auto; width: min(265px,95vw); margin: 0; transform: scale(.97); transform-origin: top right }
+#files button { justify-content: start; gap: 15px; width: 100%; height: 41px; color: var(--soft); font-weight: 450 }
+#files b { color: var(--ink); font-weight: 620; width: 38px; text-align: left }
+#stl { overflow: hidden; text-overflow: ellipsis }
+#files p { border-top: 1px solid var(--border); color: var(--soft); font-size: 12px; padding: 10px; margin: 4px 0 0; line-height: 1.5 }
+dialog { width: min(440px,94vw); padding: 21px 23px; transform: scale(.96) }
+dialog::backdrop { background: #10161c4d }
+dialog form { display: flex; align-items: center }
+dialog form button { font-size: 22px; color: var(--soft); margin-right: -7px }
+dialog h2 { font-size: 17px }
+dialog p { color: var(--soft); margin: 12px 0 16px; line-height: 1.55 }
+dialog p:last-child { margin-bottom: 0; font-size: 13px; color: var(--ink) }
+dialog .row { gap: 10px; font-size: 13px; justify-content: space-between }
+dialog input { flex: 1; min-width: 0; height: 34px; border: 1px solid var(--border); border-radius: 7px; padding: 0 8px }
+#files:popover-open, dialog[open] { opacity: 1; transform: scale(1); transition-duration: 250ms }
+@starting-style {
+  #files:popover-open { opacity: 0; transform: scale(.97) }
+  dialog[open] { opacity: 0; transform: scale(.96) }
+}
+@media (prefers-reduced-motion: reduce) {
+  #files, #files:popover-open, dialog, dialog[open] { transition: none; transform: none }
+}
