@@ -164,9 +164,12 @@ export function build({ box, part }) { part('new', box(10, 82, 20)) }
   // Escape closes the dialog before its close event returns focus to Share.
   await page.locator('#share:focus').waitFor()
 
-  const canvas = await page.locator('#model').boundingBox()
-  const camera = await page.locator('#camera').boundingBox()
-  assert.ok(canvas.x + canvas.width <= camera.x)
+  for (const width of [320, 1001, 1280]) {
+    await page.setViewportSize({ width, height: 568 })
+    const canvas = await page.locator('#model').boundingBox()
+    const camera = await page.locator('#camera').boundingBox()
+    assert.ok(canvas.x + canvas.width <= camera.x)
+  }
   assert.equal(await page.locator('#fit').evaluate(button => getComputedStyle(button).transitionDuration), '0s')
   assert.deepEqual(errors, [])
 } finally {
