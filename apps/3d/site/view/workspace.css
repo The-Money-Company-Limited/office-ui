@@ -74,7 +74,7 @@ aside:has(#workspace:not([hidden])) #tools { position: sticky; z-index: 1; top: 
 }
 @media (max-width:450px) {
   #share { font-size: 0; gap: 0 }
-  #share svg { margin-right: 0 }
+  .actions #share svg { margin-right: 0 }
 }
 @media (prefers-reduced-motion: no-preference) {
   #workspace, #settings { animation: reveal var(--enter) }

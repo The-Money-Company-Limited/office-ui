@@ -66,6 +66,14 @@ test('open a local STEP as editable solids', async t => {
     assert.equal(open(solid).parts.length, 1)
   })
 
+  await t.test('rejects excessive curved area on import while allowing large flat stock', () => {
+    assert.throws(() => open(k.exportStep(k.makeSphere(5000))), /curved surfaces/)
+    const ball = k.makeSphere(225)
+    const pair = k.makeCompound([ball, k.translate(ball, 500, 0, 0)])
+    assert.throws(() => open(k.exportStep(pair)), /curved surfaces/)
+    assert.equal(open(k.exportStep(k.makeBox(2000, 1200, 4))).parts.length, 1)
+  })
+
   await t.test('bounds the combined preview even when the STEP has few faces', () => {
     const parts = Array.from({ length: 7 }, (_, i) => k.translate(k.makeSphere(100), i * 220, 0, 0))
     const model = open(k.exportStep(k.makeCompound(parts)))

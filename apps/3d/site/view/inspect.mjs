@@ -115,10 +115,12 @@ export function inspector(stage) {
     }
   })
   function clear() {
-    model = selected = undefined
-    markers = []
     measuring = false
+    select()
+    model = undefined
     $('parts').replaceChildren()
+    $('stl').textContent = 'Select a part'
+    $('stl').parentNode.disabled = true
   }
 
   return {

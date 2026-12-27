@@ -3,13 +3,14 @@ import { printable } from './parameters.mjs'
 export const maxStepBytes = 8 * 1024 * 1024
 const maxBodies = 32
 const maxFaces = 4096
+const maxCurvedArea = 1_000_000 // mm²
 const maxDepth = 16
 
 // Read XCAF occurrences, including every placement of a shared part or subassembly.
 export function readStep(k, data, part) {
   const doc = openDocument(k, data)
   const bodies = []
-  let faces = 0
+  let faces = 0, curvedArea = 0
   try {
     for (const root of doc.getRoots()) visit(root, [])
   } finally {
@@ -56,6 +57,14 @@ export function readStep(k, data, part) {
     if (bodies.length >= maxBodies) throw Error('Open up to ' + maxBodies + ' solids at a time.')
     faces += k.subShapeCount(shape, 'face')
     if (faces > maxFaces) throw Error('Simplify the design to at most ' + maxFaces + ' faces.')
+    // A single sphere can exhaust the mesher at print tolerance, before we can count triangles.
+    for (const face of k.getSubShapes(shape, 'face')) {
+      if (k.surfaceType(face) === 'plane') continue
+      curvedArea += Math.abs(k.getSurfaceArea(face))
+      if (!Number.isFinite(curvedArea) || curvedArea > maxCurvedArea) {
+        throw Error('Open at most 1 m² of curved surfaces at a time. Check the STEP units or open fewer parts.')
+      }
+    }
 
     const label = metadata.labels.find(item => k.isSame(item.shapeHandle, shape))
     const name = nameOf(label) ?? metadata.name

@@ -172,8 +172,9 @@ function ready() {
 }
 
 function show(data) {
-  if (model && (data.parts.length !== model.parts.length ||
-      data.parts.some((p, i) => p.id !== model.parts[i].id))) {
+  const baseline = model ?? (doc === home && cache?.solid)
+  if (baseline && (data.parts.length !== baseline.parts.length ||
+      data.parts.some((p, i) => p.id !== baseline.parts[i].id))) {
     throw Error('Keep the same part ids and order at every size.')
   }
   if (!data.parts.some(p => p.mesh)) throw Error('This section is empty. Move the cut.')
