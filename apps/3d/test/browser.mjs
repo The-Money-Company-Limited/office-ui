@@ -126,7 +126,8 @@ export function build({ box, part }) { part('new', box(10, 82, 20)) }
   for (const mode of ['exploded', 'print', 'assembled']) {
     await page.locator('[data-view=' + mode + ']').click()
     await page.locator('#status.ok').waitFor()
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    assert.ok(await page.locator('main').evaluate(main =>
+      document.documentElement.scrollWidth <= innerWidth && main.scrollWidth <= main.clientWidth))
   }
   const notices = page.locator('footer a')
   await notices.scrollIntoViewIfNeeded()
@@ -150,8 +151,12 @@ export function build({ box, part }) { part('new', box(10, 82, 20)) }
   await page.locator('#share').click()
   assert.equal(await saved.promise, 201)
   await page.locator('#in').click()
+  await notices.scrollIntoViewIfNeeded()
   deliver.resolve()
-  await page.locator('#notice').waitFor()
+  const notice = page.locator('#notice')
+  await notice.waitFor()
+  const box = await notice.boundingBox()
+  assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height - commentBar)
   assert.ok(await page.locator('#link').isHidden())
   await page.locator('#share').click()
   await page.locator('#link').waitFor()

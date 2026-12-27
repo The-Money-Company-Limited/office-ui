@@ -82,7 +82,7 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0,1fr) clamp(296px,
 #axes text { font: 600 11px ui-monospace,monospace; fill: currentColor; stroke: none; text-anchor: middle; dominant-baseline: middle }
 #scale { justify-self: end; white-space: nowrap; border: solid var(--soft); border-width: 0 1px 1px; text-align: center; color: var(--soft); font: 11px ui-monospace,monospace }
 .context { margin-bottom: var(--dock); overflow-wrap: anywhere; display: flex; flex-direction: column; align-items: center; gap: 7px; color: var(--soft); font-size: 13px }
-#point { color: var(--ink); font-weight: 520; text-align: center; line-height: 1.28 }
+#point { color: var(--ink); font-weight: 520; text-align: center; line-height: 1.28; max-width: 100%; max-height: 2lh; overflow: auto }
 #travel { align-items: center; padding: 5px 13px; gap: 12px; color: var(--ink); border-radius: 10px; white-space: nowrap; max-width: 100% }
 #travel input { width: min(16vw,200px); min-width: 0 }
 #travel output { text-align: right; min-width: 44px; font-size: 12px }
@@ -91,6 +91,7 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0,1fr) clamp(296px,
   background: #fff9f3; border: 1px solid #f6c9ac; border-radius: 10px; color: #8a310d;
   padding: 8px 8px 8px 14px; max-width: min(90%,500px); box-shadow: 0 2px 6px #30180613;
 }
+#notice span { max-height: 30dvh; overflow: auto; overflow-wrap: anywhere }
 #notice button { font-size: 20px }
 
 aside { display: flex; flex-direction: column; overflow: auto; border-left: 1px solid var(--border) }
@@ -146,15 +147,17 @@ footer a { font-size: 11px; width: fit-content; color: var(--soft) }
   .actions { gap: 6px }
   #share { padding: 0 9px }
   #export { padding-inline: 11px 6px; gap: 4px }
-  #stage { --dock: 0px; height: clamp(316px,52svh,620px); max-height: max(248px,100%) }
+  #stage { height: clamp(316px,52svh,620px); max-height: max(248px,100%) }
   #modes { margin-top: 13px }
   #modes button { font-size: 12px; padding-inline: clamp(6px,2.6vw,16px) }
   #drawing { width: calc(100% - 46px); align-self: flex-start }
-  #camera { right: 8px; padding: 2px }
+  #camera { top: 50%; right: 8px; padding: 2px }
+  #notice { position: fixed; bottom: var(--dock); left: 50%; transform: translateX(-50%); width: max-content }
+  #progress { position: fixed; top: 64px; z-index: 1 }
   #camera button { width: 32px; height: 34px }
   #bottom { min-height: 79px; display: flex; gap: 6px; padding-inline: 7px 13px }
   #axes { width: 54px; flex-shrink: 0 }
-  .context { flex: 1; min-width: 0; font-size: 12px }
+  .context { flex: 1; min-width: 0; margin-bottom: 0; font-size: 12px }
   #scale { display: none }
   #travel input { width: min(26vw,210px) }
   aside { border-left: none; border-top: 1px solid var(--border); overflow: visible }
